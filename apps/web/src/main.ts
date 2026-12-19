@@ -1,12 +1,15 @@
 import { api, setCsrf, refreshCsrf, imageUrl, fetchImage } from "./api";
 import { escapeHtml as esc, statusLabel } from "./ui-utils";
 import QRCode from "qrcode";
+import { bindPasswordVisibility } from "./password-visibility";
+import { bindFeedback, feedbackButton, feedbackContext } from "./feedback-ui";
+import { bindFeedbackInbox, feedbackInbox } from "./feedback-admin";
 import {
   avatar,
   feedCard,
   gallery,
   listingPrice,
-  relativeTime,
+  posterIdentity,
   verifiedBadge,
 } from "./feed-ui";
 import "./style.css";
@@ -25,6 +28,7 @@ let actor: Actor | null = null;
 let page = "home";
 let loading = false;
 let renderPending = false;
+let currentReportType: string | undefined;
 let alertText = "";
 let marketType = "";
 let marketCategory = "";
@@ -116,6 +120,18 @@ function shell(content: string) {
     .querySelector("#signout")
     ?.addEventListener("click", () => void logout());
   bindImageFallbacks(root);
+  bindPasswordVisibility(root);
+  const context = actor
+    ? feedbackContext(
+        page,
+        new URLSearchParams(location.search),
+        currentReportType,
+      )
+    : null;
+  if (context) {
+    root.insertAdjacentHTML("beforeend", feedbackButton());
+    bindFeedback(root, context);
+  }
 }
 function heading(kicker: string, title: string, description: string = "") {
   return `<div class="page-heading"><p class="eyebrow">${esc(kicker)}</p><h1>${esc(title)}</h1>${description ? `<p>${esc(description)}</p>` : ""}</div>`;
@@ -134,6 +150,7 @@ function renderAuthForm(mode: "login" | "register" = "login") {
     mode === "login"
       ? `<form id="login-form" class="form-stack"><h2>Welcome back</h2><label>Email or username<input name="identifier" autocomplete="username" required /></label><label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required /></label><div class="button-row"><button class="link-button" type="button" id="forgot-password">Forgot password?</button><button class="link-button" type="button" id="resend-email">Resend verification email</button></div><button class="button primary" type="submit">Sign in</button><p class="form-note">Demo access is available in the README for local development.</p></form>`
       : `<form id="register-form" class="form-stack"><h2>Create your account</h2><p class="muted"><strong>Two steps:</strong> First confirm your email from the link we send. Then sign in; Campus Share will open the student verification form so you can submit your HU ID details and photos.</p><label>Email<input name="email" type="email" autocomplete="email" required /></label><label>Username<input name="username" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" required /></label><label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required /><small>Use at least 8 characters.</small></label><button class="button primary" type="submit">Create account</button></form>`;
+  bindPasswordVisibility(host);
   root.querySelectorAll<HTMLElement>("[data-auth-tab]").forEach((btn) =>
     btn.addEventListener("click", () => {
       root
@@ -403,6 +420,7 @@ async function detailView(kind: "listing" | "report") {
       : `/lost-found/reports/${encodeURIComponent(id)}`,
   );
   const item = kind === "listing" ? d.listing : d.report;
+  if (kind === "report") currentReportType = item.report_type;
   const photos =
     kind === "listing"
       ? item.media.map((m: any) => m.id)
@@ -414,10 +432,9 @@ async function detailView(kind: "listing" | "report") {
   return `${heading(kind === "listing" ? "MARKETPLACE" : "LOST & FOUND", title, `${item.category} · ${item.campus}`)}
     <section class="panel detail-layout">${gallery(photos, title)}
       <div class="detail-info"><span class="tag">${esc(type)}</span>
-      <p class="muted">Posted ${esc(relativeTime(item.created_at))}</p>
       ${kind === "listing" ? `<p class="price">${esc(listingPrice(item.listing_type, item.price_etb))}</p>${item.borrow_days_max ? `<p>Maximum duration · ${esc(item.borrow_days_max)} days</p>` : ""}` : `<p>${esc(item.location_text)} · ${esc(item.event_date)}</p>`}
       <p class="detail-description">${esc(item.description)}</p>
-      <button class="poster-card" data-profile="${esc(item.owner_username)}">${avatar(item.owner_username, item.owner_avatar_id)}<span>Posted by <strong>@${esc(item.owner_username)}</strong> ${verifiedBadge(item.owner_verified)}</span></button>
+      ${posterIdentity(item)}
       <div class="button-row"><button class="button primary" ${kind === "listing" ? `data-contact="${esc(item.id)}"` : `data-lf-contact="${esc(item.id)}"`}>Reveal contact</button><button class="link-button" data-report="${kind === "listing" ? "listing" : "lf_report"}:${esc(item.id)}">Report</button></div>
       </div></section><button class="button secondary" data-page="${kind === "listing" ? "marketplace" : "lost-found"}">Back to feed</button>`;
 }
@@ -433,6 +450,7 @@ async function adminView() {
   const panel = location.hash.replace("#", "") || "overview";
   const menu = [
     ["overview", "Overview"],
+    ["feedback", "Feedback"],
     ["verifications", "Accounts & Verification"],
     ["verification-history", "Verification History"],
     ["identity-conflicts", "Identity Conflicts"],
@@ -449,7 +467,9 @@ async function adminView() {
     ["audit", "Audit Logs"],
   ];
   let content = "";
-  if (panel === "overview") {
+  if (panel === "feedback") {
+    content = await feedbackInbox();
+  } else if (panel === "overview") {
     const d = await api<any>("/admin/overview");
     content = `<div class="metric-grid">${Object.entries(d.metrics)
       .map(
@@ -710,6 +730,7 @@ async function upload(file: File, context: string) {
   return result.media.id as string;
 }
 function bindPage() {
+  bindFeedbackInbox(root, () => void render());
   const restrictionsPanel = root.querySelector<HTMLElement>("#main .panel");
   if (restrictionsPanel && appealTargets.length) {
     const appealOptions = document.createElement("div");

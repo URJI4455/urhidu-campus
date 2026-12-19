@@ -34,6 +34,20 @@ export function avatar(username: unknown, id: unknown): string {
   )}</span>${id ? `<img data-media-id="${esc(id)}" alt="" />` : ""}</span>`;
 }
 
+export function posterIdentity(item: {
+  owner_username: string;
+  owner_avatar_id?: string | null;
+  owner_verified?: boolean;
+  created_at?: unknown;
+}): string {
+  const posted = relativeTime(item.created_at);
+  return `<button type="button" class="poster-card" data-profile="${esc(item.owner_username)}">
+    ${avatar(item.owner_username, item.owner_avatar_id)}
+    <span class="poster-identity"><span>Posted by <strong>@${esc(item.owner_username)}</strong> ${verifiedBadge(item.owner_verified)}</span>
+    ${posted ? `<small>Posted ${esc(posted)}</small>` : ""}</span>
+  </button>`;
+}
+
 export function gallery(ids: string[], title: string): string {
   const slides = ids.length
     ? ids

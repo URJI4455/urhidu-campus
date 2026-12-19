@@ -4,11 +4,33 @@ import {
   feedCard,
   gallery,
   listingPrice,
+  posterIdentity,
   relativeTime,
   verifiedBadge,
 } from "./feed-ui";
 
 describe("feed presentation", () => {
+  it("renders the poster identity with profile navigation and posting time", () => {
+    const markup = posterIdentity({
+      owner_username: "student",
+      owner_avatar_id: "photo",
+      owner_verified: true,
+      created_at: new Date(Date.now() - 120 * 60000).toISOString(),
+    });
+    expect(markup).toContain('data-profile="student"');
+    expect(markup).toContain('data-media-id="photo"');
+    expect(markup).toContain("Verified student");
+    expect(markup).toContain("2 hours ago");
+  });
+  it("uses the default avatar and omits the badge for an unverified poster", () => {
+    const markup = posterIdentity({
+      owner_username: "student",
+      owner_verified: false,
+    });
+    expect(markup).toContain('class="avatar"');
+    expect(markup).not.toContain("data-media-id");
+    expect(markup).not.toContain("Verified student");
+  });
   it("formats timestamps relative to the creation time", () => {
     const now = Date.parse("2026-12-19T12:00:00Z");
     expect(relativeTime("2026-12-19T11:55:00Z", now)).toBe("5 min ago");

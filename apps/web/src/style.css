@@ -376,6 +376,105 @@ select:focus-visible {
   resize: vertical;
   line-height: 1.5;
 }
+.password-field {
+  display: grid;
+  gap: 7px;
+}
+.password-control {
+  position: relative;
+  display: block;
+}
+.password-control input {
+  padding-right: 46px;
+}
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 34px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+}
+.password-toggle:hover {
+  background: var(--primary-soft);
+  color: var(--ink);
+}
+.feedback-trigger {
+  position: fixed;
+  z-index: 19;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  border: 1px solid #5357c7;
+  border-radius: 24px;
+  background: #4c4dd3;
+  color: white;
+  padding: 11px 16px;
+  box-shadow: 0 5px 18px #30347738;
+  font-weight: 600;
+}
+.feedback-dialog {
+  width: min(440px, calc(100% - 28px));
+  max-height: min(90vh, 680px);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px;
+  color: var(--ink);
+}
+.feedback-dialog::backdrop {
+  background: #17182e66;
+}
+.feedback-heading,
+.rating-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rating-field {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.rating-field legend {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.rating-options label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 7px;
+  cursor: pointer;
+  font-size: 23px;
+}
+.rating-options input {
+  position: absolute;
+  opacity: 0;
+}
+.rating-options label:has(input:checked) {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+.rating-options label:has(input:focus-visible) {
+  outline: 3px solid #1b1f86;
+}
+.feedback-error {
+  color: #a62332;
+  margin: 0;
+  font-size: 13px;
+}
 .span-2 {
   grid-column: span 2;
 }
@@ -596,6 +695,16 @@ select:focus-visible {
 .poster-card {
   text-align: left;
   color: var(--ink);
+}
+.poster-identity {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.poster-identity small {
+  color: var(--muted);
+  font-size: 12px;
 }
 .avatar {
   position: relative;
