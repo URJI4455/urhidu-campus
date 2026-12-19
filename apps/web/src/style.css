@@ -1289,3 +1289,133 @@ tbody tr:last-child td {
     order: 2;
   }
 }
+
+.account-navigation,
+.help-content {
+  max-width: 820px;
+}
+.account-nav-group {
+  margin: 0 0 24px;
+}
+.account-nav-group h2,
+.help-content h2 {
+  font-size: 19px;
+  margin: 0 0 10px;
+}
+.account-nav-list {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.account-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 18px;
+  color: var(--ink);
+}
+.account-nav-row + .account-nav-row {
+  border-top: 1px solid var(--line);
+}
+.account-nav-row:hover,
+.account-nav-row:focus-visible {
+  background: var(--primary-soft);
+  text-decoration: none;
+}
+.account-nav-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 11px;
+  color: #4548b6;
+  background: var(--primary-soft);
+  font-size: 20px;
+}
+.account-nav-label {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+}
+.account-nav-label small,
+.account-nav-arrow {
+  color: var(--muted);
+}
+.account-nav-arrow {
+  font-size: 24px;
+}
+.account-nav-row[hidden] {
+  display: none;
+}
+.account-content {
+  max-width: 820px;
+}
+.account-back {
+  margin: 0 0 12px;
+}
+.help-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 24px;
+}
+.help-categories a {
+  padding: 8px 13px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  color: var(--ink);
+}
+.help-categories a[aria-current="page"] {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  color: #35379e;
+}
+.help-content {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px;
+}
+.help-content h3 {
+  font-size: 16px;
+  margin: 22px 0 8px;
+}
+.help-item {
+  border-top: 1px solid var(--line);
+}
+.help-item summary {
+  cursor: pointer;
+  padding: 14px 4px;
+  font-weight: 600;
+}
+.help-item summary:focus-visible {
+  outline: 3px solid #1b1f86;
+  outline-offset: 2px;
+}
+.help-answer {
+  padding: 0 4px 14px;
+  color: var(--ink);
+  line-height: 1.55;
+}
+.help-answer p {
+  margin: 6px 0;
+}
+.help-answer ol {
+  padding-left: 22px;
+}
+@media (max-width: 540px) {
+  .account-nav-row {
+    padding: 13px;
+    gap: 10px;
+  }
+  .help-content {
+    padding: 16px;
+  }
+}
+
+.account-content [hidden] {
+  display: none;
+}

@@ -1,6 +1,8 @@
 import { api, setCsrf, refreshCsrf, imageUrl, fetchImage } from "./api";
 import { escapeHtml as esc, statusLabel } from "./ui-utils";
 import QRCode from "qrcode";
+import { organizeAccountNavigation } from "./account-navigation";
+import { helpCenterView } from "./help-center";
 import { bindPasswordVisibility } from "./password-visibility";
 import {
   installationSlot,
@@ -118,7 +120,7 @@ function nav() {
 }
 function shell(content: string) {
   root.innerHTML = `${import.meta.env.DEV ? '<div class="dev-banner">Local demo environment — seed records are synthetic and not official HU data.</div>' : ""}<header class="topbar"><a class="brand" href="/?page=home" data-page="home"><span class="brand-mark">C</span><span>Campus Share</span></a><div class="top-actions">${actor ? `${actor.role ? `<button class="text-button" data-page="admin">Admin</button>` : ""}<span class="user-chip">@${esc(actor.username)}</span><button class="text-button" id="signout">Sign out</button>` : `<a href="#signin" data-page="signin">Sign in</a>`}</div></header>
-  ${alertText ? `<div role="status" class="toast">${esc(alertText)}</div>` : ""}${actor && actor.verificationStatus !== "verified" && page !== "account" && !actor.role ? `<div class="verification-banner" role="status"><span>${actor.verificationStatus === "pending" ? "Your student verification is awaiting review." : actor.verificationStatus === "info_requested" ? "The verification team requested more information." : actor.verificationStatus === "identity_conflict" ? "Your verification needs an identity review." : "Complete student verification to unlock Campus Share services."}</span><button class="button secondary" data-page="account">${actor.verificationStatus === "info_requested" ? "Review request" : actor.verificationStatus === "unverified" ? "Complete verification" : "Check status"}</button></div>` : ""}<main id="main" class="main-content">${content}</main>${actor ? nav() : ""}`;
+  ${alertText ? `<div role="status" class="toast">${esc(alertText)}</div>` : ""}${actor && actor.verificationStatus !== "verified" && page !== "account" && !actor.role ? `<div class="verification-banner" role="status"><span>${actor.verificationStatus === "pending" ? "Your student verification is awaiting review." : actor.verificationStatus === "info_requested" ? "The verification team requested more information." : actor.verificationStatus === "identity_conflict" ? "Your verification needs an identity review." : "Complete student verification to unlock Campus Share services."}</span><button class="button secondary" data-page="account" data-section="verification">${actor.verificationStatus === "info_requested" ? "Review request" : actor.verificationStatus === "unverified" ? "Complete verification" : "Check status"}</button></div>` : ""}<main id="main" class="main-content">${content}</main>${actor ? nav() : ""}`;
   const installSlot = installationSlot(page, Boolean(actor));
   if (installSlot) {
     const main = root.querySelector("#main")!;
@@ -135,7 +137,14 @@ function shell(content: string) {
     el.addEventListener("click", (e) => {
       e.preventDefault();
       const p = el.dataset.page;
-      if (p) setPage(p);
+      if (p && el.dataset.section) {
+        history.pushState(
+          null,
+          "",
+          `/?page=${encodeURIComponent(p)}&section=${encodeURIComponent(el.dataset.section)}`,
+        );
+        void render();
+      } else if (p) setPage(p);
     }),
   );
   root
@@ -249,7 +258,7 @@ async function login(form: FormData) {
     }
     if (data.actor.verificationStatus !== "verified") {
       page = "account";
-      history.replaceState(null, "", "/?page=account");
+      history.replaceState(null, "", "/?page=account&section=verification");
       alertText =
         "Email confirmed. Step 2 is student verification: complete the form below to unlock student services.";
       await render();
@@ -401,7 +410,7 @@ async function accountView() {
       : awaitingReview
         ? `<div class="callout"><strong>Your application is with the verification team.</strong> You do not need to submit it again. Check this page for updates or a request for more information.</div>`
         : attemptsExhausted
-          ? `<div class="callout"><strong>Your available submission attempts have been used.</strong> Contact Campus Share support for help resolving your verification status.</div>`
+          ? `<div class="callout"><strong>Your available submission attempts have been used.</strong> Your application history is shown above. No further submission is currently available.</div>`
           : `<div class="callout"><strong>Step 2: Verify that you are a Haramaya University student.</strong> Email verification only confirms access to your email. Complete this form with the details on your HU ID card and upload clear photos of both sides. Accepted image formats: JPEG, PNG, or WebP; maximum 5 MB each.</div>
     <form id="verification-form" class="form-grid"><label>University<select name="universityId" id="uni-select" required></select></label><label>Campus<select name="campusId" id="campus-select" required></select></label><label>Department / academic unit<select name="academicUnitId" id="unit-select" required disabled><option value="">Choose a campus first</option></select></label><label>Batch<select name="batch" required>${["1st Year", "2nd Year", "3rd Year", "4th Year", "5th Year", "6th Year", "GC"].map((x) => `<option ${previous?.batch === x ? "selected" : ""}>${x}</option>`).join("")}</select></label><label>Full name on your ID card<input name="fullName" value="${esc(previous?.full_name_private ?? "")}" required /></label><label>Student ID number<input name="studentId" value="${esc(previous?.student_id_normalized ?? "")}" required /></label><label>Phone number (+251...)<input name="phone" value="${esc(previous?.phone_e164_private ?? "")}" placeholder="+2519XXXXXXXX" pattern="\\+251[0-9]{9}" required /></label><label>ID card front<input name="idFront" type="file" accept="image/jpeg,image/png,image/webp" required /></label><label>ID card back<input name="idBack" type="file" accept="image/jpeg,image/png,image/webp" required /></label><button class="button primary span-2" type="submit">Submit for review</button></form>`;
   return `${heading("YOUR ACCOUNT", "Account & verification", `Signed in as ${data.actor.email}`)}<section class="panel"><h2>Restrictions & appeals</h2>${safeRestrictions.map((r: any) => `<div class="history-row"><div><strong>${esc(r.restriction_code.replaceAll("_", " "))}</strong><p>${esc(r.reason_code)}${r.reason_text ? ` · ${esc(r.reason_text)}` : ""}</p><small>${r.expires_at ? `Expires ${new Date(r.expires_at).toLocaleString()}` : "No expiry set"}</small></div>${r.appealPending ? `<span>Appeal pending</span>` : `<button class="button secondary" data-appeal-target="${r.id}">Appeal</button>`}</div>`).join("") || `<p>No active account restrictions.</p>`}<form id="student-appeal-form" class="form-stack" hidden><input type="hidden" name="targetId"/><input type="hidden" name="targetType" value="account_restriction"/><label>Explain your appeal<textarea name="message" maxlength="2000" required></textarea></label><button class="button primary">Submit appeal</button></form></section><div class="account-grid"><section class="panel"><h2>Student verification</h2><p class="muted">Current status: <strong class="status">${esc(statusLabel(data.actor.verificationStatus))}</strong></p>${apps.applications.map((a: any) => `<div class="history-row"><span>${esc(statusLabel(a.status))}</span><small>${new Date(a.created_at).toLocaleDateString()}</small><p>${esc(a.decision_reason_code ?? "")}${a.additional_info ? ` · ${esc(a.additional_info)}` : ""}</p></div>`).join("")}${form}</section><section class="panel"><h2>Profile</h2>${data.actor.avatar_media_id ? `<img class="profile-avatar" data-media-id="${esc(data.actor.avatar_media_id)}" alt="Profile avatar"/>` : ""}<form id="profile-form" class="form-stack"><label>Username<input name="username" value="${esc(data.actor.username_display)}" minlength="3" maxlength="20" /></label><label>Short bio<textarea name="bio" maxlength="100" rows="3">${esc(data.actor.bio ?? "")}</textarea><small>100 characters maximum.</small></label><label>Profile photo<input name="avatar" type="file" accept="image/jpeg,image/png,image/webp" /></label><button class="button secondary">Save profile</button></form><hr/><h3>Notification email settings</h3><form id="notification-preferences" class="form-stack"><label><input type="checkbox" name="emailLfMatches" ${safePreferences.email_lf_matches ? "checked" : ""}/> Email me about possible Lost & Found matches</label><label><input type="checkbox" name="emailExpirations" ${safePreferences.email_expirations ? "checked" : ""}/> Email me about content expiration</label><button class="button secondary">Save notification settings</button></form><hr/><h3>Change password</h3><form id="change-password" class="form-stack"><label>Current password<input type="password" name="currentPassword" autocomplete="current-password" required/></label><label>New password<input type="password" name="password" minlength="8" autocomplete="new-password" required/></label><button class="button secondary">Change password</button></form><hr/><h3>Active sessions</h3><button class="button secondary" id="revoke-other-sessions">Sign out other devices</button>${safeSessions.map((s: any) => `<div class="history-row"><span>${esc(s.browser ?? "Browser")} · ${esc(s.os ?? "Unknown OS")} (${esc(s.device_type)})</span><small>Active ${new Date(s.last_active_at).toLocaleString()}</small>${s.id !== data.actor.current_session_id ? `<button class="link-button" data-revoke-session="${s.id}">Sign out</button>` : ""}</div>`).join("")}<hr/><button class="button secondary" data-page="my-activity">My activity</button><button class="button secondary" data-page="notifications">Notifications</button><button class="button danger-outline" data-page="delete-account">Delete account</button></section></div>`;
@@ -433,7 +442,7 @@ async function publicProfileView() {
   const d = await api<any>(`/profiles/${encodeURIComponent(username)}`);
   const p = d.profile;
   return `${heading("STUDENT PROFILE", `@${p.username_display}`)}
-    <section class="panel narrow profile-panel">${avatar(p.username_display, p.avatar_media_id)} ${verifiedBadge(p.verification_status === "verified")}<p>${esc(p.bio ?? "")}</p><dl><dt>University</dt><dd>${esc(p.university ?? "—")}</dd><dt>Campus</dt><dd>${esc(p.campus ?? "—")}</dd><dt>Academic unit</dt><dd>${esc(p.academic_unit ?? "—")}</dd><dt>Batch</dt><dd>${esc(p.batch ?? "—")}</dd></dl><button class="button secondary" data-page="marketplace">Back to Marketplace</button></section>`;
+    <section class="panel narrow profile-panel">${avatar(p.username_display, p.avatar_media_id)} ${verifiedBadge(p.verification_status === "verified")}<p>${esc(p.bio ?? "")}</p><dl><dt>University</dt><dd>${esc(p.university ?? "—")}</dd><dt>Campus</dt><dd>${esc(p.campus ?? "—")}</dd><dt>Academic unit</dt><dd>${esc(p.academic_unit ?? "—")}</dd><dt>Batch</dt><dd>${esc(p.batch ?? "—")}</dd></dl><button class="button secondary" data-page="${new URLSearchParams(location.search).get("from") === "account" ? "account" : "marketplace"}">${new URLSearchParams(location.search).get("from") === "account" ? "Back to Account" : "Back to Marketplace"}</button></section>`;
 }
 async function detailView(kind: "listing" | "report") {
   const id = new URLSearchParams(location.search).get("id") ?? "";
@@ -680,7 +689,7 @@ async function render() {
       page === "home"
     ) {
       page = "account";
-      history.replaceState(null, "", "/?page=account");
+      history.replaceState(null, "", "/?page=account&section=verification");
     }
     if (actor.role && !actor.mfaEnabled && page !== "mfa-setup") {
       page = "mfa-setup";
@@ -701,6 +710,7 @@ async function render() {
         "lost-found",
         "notifications",
         "account",
+        "help",
         "create-listing",
         "create-report",
         "my-activity",
@@ -721,6 +731,10 @@ async function render() {
       else if (page === "marketplace") content = await marketView();
       else if (page === "lost-found") content = await lostFoundView();
       else if (page === "account") content = await accountView();
+      else if (page === "help")
+        content = helpCenterView(
+          new URLSearchParams(location.search).get("category"),
+        );
       else if (page === "profile") content = await publicProfileView();
       else if (page === "listing") content = await detailView("listing");
       else if (page === "report-detail") content = await detailView("report");
@@ -758,7 +772,10 @@ async function upload(file: File, context: string) {
 }
 function bindPage() {
   bindFeedbackInbox(root, () => void render());
-  const restrictionsPanel = root.querySelector<HTMLElement>("#main .panel");
+  const restrictionsPanel =
+    page === "account"
+      ? root.querySelector<HTMLElement>("#main > section.panel")
+      : null;
   if (restrictionsPanel && appealTargets.length) {
     const appealOptions = document.createElement("div");
     appealOptions.className = "appeal-options";
@@ -768,7 +785,40 @@ function bindPage() {
       restrictionsPanel.querySelector("#student-appeal-form"),
     );
   }
-  if (page === "account") organizeAccountPanels();
+  if (page === "account")
+    organizeAccountNavigation(
+      root,
+      new URLSearchParams(location.search).get("section"),
+      (section) => {
+        history.pushState(
+          null,
+          "",
+          section
+            ? `/?page=account&section=${encodeURIComponent(section)}`
+            : "/?page=account",
+        );
+        void render();
+      },
+      setPage,
+      actor
+        ? {
+            username: actor.username,
+            verified: actor.verificationStatus === "verified",
+          }
+        : undefined,
+    );
+  if (page === "help")
+    root.querySelectorAll<HTMLElement>("[data-help-category]").forEach((el) =>
+      el.addEventListener("click", (event) => {
+        event.preventDefault();
+        history.pushState(
+          null,
+          "",
+          `/?page=help&category=${encodeURIComponent(el.dataset.helpCategory!)}`,
+        );
+        void render();
+      }),
+    );
   bindSearch("market");
   bindSearch("lf");
   root
@@ -1283,62 +1333,6 @@ function bindPage() {
       e.preventDefault();
       void completeMfaLogin(new FormData(e.currentTarget as HTMLFormElement));
     });
-}
-function organizeAccountPanels() {
-  const grid = root.querySelector<HTMLElement>(".account-grid");
-  const profile = grid?.querySelector<HTMLElement>(
-    ":scope > .panel:last-child",
-  );
-  const restrictions = root.querySelector<HTMLElement>("#main > section.panel");
-  if (!grid || !profile) return;
-  const panels: HTMLElement[] = [];
-  let panel = document.createElement("section");
-  panel.className = "panel account-panel";
-  panels.push(panel);
-  for (const node of Array.from(profile.childNodes)) {
-    if (node instanceof HTMLElement && node.tagName === "HR") {
-      panel = document.createElement("section");
-      panel.className = "panel account-panel";
-      panels.push(panel);
-    } else {
-      if (node instanceof HTMLElement && node.tagName === "H3") {
-        const title = document.createElement("h2");
-        title.textContent = node.textContent;
-        panel.append(title);
-      } else panel.append(node);
-    }
-  }
-  const existingAvatar =
-    panels[0].querySelector<HTMLImageElement>(".profile-avatar");
-  if (existingAvatar) {
-    const holder = document.createElement("span");
-    holder.className = "avatar";
-    const initial = document.createElement("span");
-    initial.setAttribute("aria-hidden", "true");
-    initial.textContent = (actor?.username ?? "S").charAt(0).toUpperCase();
-    existingAvatar.replaceWith(holder);
-    existingAvatar.classList.remove("profile-avatar");
-    holder.append(initial, existingAvatar);
-  } else {
-    panels[0]
-      .querySelector("h2")
-      ?.insertAdjacentHTML("afterend", avatar(actor?.username, null));
-  }
-  if (actor?.verificationStatus === "verified")
-    panels[0]
-      .querySelector("h2")
-      ?.insertAdjacentHTML("beforeend", ` ${verifiedBadge(true)}`);
-  const activity = panels[4];
-  const deleteButton = activity?.querySelector('[data-page="delete-account"]');
-  if (deleteButton && panels[2]) panels[2].append(deleteButton);
-  if (activity) {
-    const title = document.createElement("h2");
-    title.textContent = "Account activity";
-    activity.prepend(title);
-  }
-  profile.replaceWith(...panels);
-  grid.prepend(panels[0]);
-  if (restrictions) grid.append(restrictions);
 }
 async function refreshSection() {
   searchVersion++;

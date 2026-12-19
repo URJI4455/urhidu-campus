@@ -193,11 +193,20 @@ export class InstallationController {
     this.update();
   }
 
+  sectionAvailable() {
+    return accountInstallationStatus(this.state, Date.now()) !== "hidden";
+  }
+
   private update() {
     window.clearTimeout(this.timer);
     const now = Date.now();
     const elapsed = this.clock.time(performance.now());
     const status = accountInstallationStatus(this.state, now);
+    document
+      .querySelectorAll<HTMLElement>("[data-install-nav]")
+      .forEach((row) => {
+        row.hidden = status === "hidden";
+      });
     if (this.home) {
       const success =
         this.successVisible && status === "installed" && !this.state.dismissed;
@@ -303,6 +312,9 @@ export class InstallationController {
 let controller: InstallationController | undefined;
 export function startInstallation() {
   controller ??= new InstallationController();
+}
+export function installationSectionAvailable() {
+  return controller?.sectionAvailable() ?? true;
 }
 export function mountInstallation(
   home: HTMLElement | null,

@@ -51,7 +51,7 @@ test("student can sign in and reach Marketplace", async ({ page }) => {
   });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.getByLabel("Email or username").fill("student@example.test");
-  await page.getByLabel("Password").fill("ValidPass123");
+  await page.getByLabel("Password", { exact: true }).fill("ValidPass123");
   await page
     .locator("#login-form")
     .getByRole("button", { name: "Sign in", exact: true })
@@ -156,7 +156,7 @@ test("unverified student is taken to the Phase 2 verification form after sign-in
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.getByLabel("Email or username").fill("student@example.test");
-  await page.getByLabel("Password").fill("ValidPass123");
+  await page.getByLabel("Password", { exact: true }).fill("ValidPass123");
   await page
     .locator("#login-form")
     .getByRole("button", { name: "Sign in", exact: true })
