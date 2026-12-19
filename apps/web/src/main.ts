@@ -3,6 +3,11 @@ import { escapeHtml as esc, statusLabel } from "./ui-utils";
 import QRCode from "qrcode";
 import { bindPasswordVisibility } from "./password-visibility";
 import {
+  installationSlot,
+  mountInstallation,
+  startInstallation,
+} from "./installation";
+import {
   bindFeedback,
   feedbackButton,
   feedbackContext,
@@ -114,6 +119,18 @@ function nav() {
 function shell(content: string) {
   root.innerHTML = `${import.meta.env.DEV ? '<div class="dev-banner">Local demo environment — seed records are synthetic and not official HU data.</div>' : ""}<header class="topbar"><a class="brand" href="/?page=home" data-page="home"><span class="brand-mark">C</span><span>Campus Share</span></a><div class="top-actions">${actor ? `${actor.role ? `<button class="text-button" data-page="admin">Admin</button>` : ""}<span class="user-chip">@${esc(actor.username)}</span><button class="text-button" id="signout">Sign out</button>` : `<a href="#signin" data-page="signin">Sign in</a>`}</div></header>
   ${alertText ? `<div role="status" class="toast">${esc(alertText)}</div>` : ""}${actor && actor.verificationStatus !== "verified" && page !== "account" && !actor.role ? `<div class="verification-banner" role="status"><span>${actor.verificationStatus === "pending" ? "Your student verification is awaiting review." : actor.verificationStatus === "info_requested" ? "The verification team requested more information." : actor.verificationStatus === "identity_conflict" ? "Your verification needs an identity review." : "Complete student verification to unlock Campus Share services."}</span><button class="button secondary" data-page="account">${actor.verificationStatus === "info_requested" ? "Review request" : actor.verificationStatus === "unverified" ? "Complete verification" : "Check status"}</button></div>` : ""}<main id="main" class="main-content">${content}</main>${actor ? nav() : ""}`;
+  const installSlot = installationSlot(page, Boolean(actor));
+  if (installSlot) {
+    const main = root.querySelector("#main")!;
+    const heading = main.querySelector(".page-heading");
+    if (page === "account" && heading)
+      heading.insertAdjacentHTML("afterend", installSlot);
+    else main.insertAdjacentHTML("afterbegin", installSlot);
+  }
+  mountInstallation(
+    root.querySelector<HTMLElement>('[data-install-slot="home"]'),
+    root.querySelector<HTMLElement>('[data-install-slot="account"]'),
+  );
   root.querySelectorAll<HTMLElement>("[data-page]").forEach((el) =>
     el.addEventListener("click", (e) => {
       e.preventDefault();
@@ -1932,6 +1949,7 @@ async function handleMagicLinks() {
   }
 }
 window.addEventListener("popstate", () => void render());
+startInstallation();
 if ("serviceWorker" in navigator)
   void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
 await handleMagicLinks();

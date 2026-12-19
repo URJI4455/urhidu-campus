@@ -1240,3 +1240,52 @@ tbody tr:last-child td {
     transition: none !important;
   }
 }
+
+.install-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  margin-bottom: 20px;
+  border: 1px solid #cdd1ff;
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+}
+.install-banner > div {
+  flex: 1;
+}
+.install-banner p,
+.install-account p {
+  margin: 5px 0 0;
+  color: var(--muted);
+}
+.install-close {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 24px;
+  line-height: 1;
+  min-width: 36px;
+  min-height: 36px;
+}
+.install-account {
+  margin-bottom: 20px;
+}
+.install-account .button {
+  margin-top: 14px;
+}
+@media (max-width: 540px) {
+  .install-banner {
+    flex-wrap: wrap;
+  }
+  .install-banner > div {
+    flex-basis: calc(100% - 48px);
+    order: 0;
+  }
+  .install-close {
+    order: 1;
+  }
+  .install-banner .button {
+    order: 2;
+  }
+}
