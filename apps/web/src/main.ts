@@ -2,7 +2,12 @@ import { api, setCsrf, refreshCsrf, imageUrl, fetchImage } from "./api";
 import { escapeHtml as esc, statusLabel } from "./ui-utils";
 import QRCode from "qrcode";
 import { bindPasswordVisibility } from "./password-visibility";
-import { bindFeedback, feedbackButton, feedbackContext } from "./feedback-ui";
+import {
+  bindFeedback,
+  feedbackButton,
+  feedbackContext,
+  feedbackIntegrationReady,
+} from "./feedback-ui";
 import { bindFeedbackInbox, feedbackInbox } from "./feedback-admin";
 import {
   avatar,
@@ -121,13 +126,14 @@ function shell(content: string) {
     ?.addEventListener("click", () => void logout());
   bindImageFallbacks(root);
   bindPasswordVisibility(root);
-  const context = actor
-    ? feedbackContext(
-        page,
-        new URLSearchParams(location.search),
-        currentReportType,
-      )
-    : null;
+  const context =
+    actor && feedbackIntegrationReady
+      ? feedbackContext(
+          page,
+          new URLSearchParams(location.search),
+          currentReportType,
+        )
+      : null;
   if (context) {
     root.insertAdjacentHTML("beforeend", feedbackButton());
     bindFeedback(root, context);
@@ -447,10 +453,14 @@ async function deleteAccountView() {
  <form id="delete-account-form" class="panel form-stack narrow"><div class="callout warning"><strong>Before you continue</strong><p>Eligible student identity reuse is blocked for 30 days after deletion. Active identity-protection holds may continue to block reuse.</p></div><label>Current password<input type="password" name="password" required /></label><label>Type DELETE to confirm<input name="confirm" autocomplete="off" required /></label><button class="button danger">Permanently delete account</button><button class="button secondary" type="button" data-page="account">Cancel</button></form>`;
 }
 async function adminView() {
-  const panel = location.hash.replace("#", "") || "overview";
+  const requestedPanel = location.hash.replace("#", "") || "overview";
+  const panel =
+    requestedPanel === "feedback" && !feedbackIntegrationReady
+      ? "overview"
+      : requestedPanel;
   const menu = [
     ["overview", "Overview"],
-    ["feedback", "Feedback"],
+    ...(feedbackIntegrationReady ? [["feedback", "Feedback"]] : []),
     ["verifications", "Accounts & Verification"],
     ["verification-history", "Verification History"],
     ["identity-conflicts", "Identity Conflicts"],

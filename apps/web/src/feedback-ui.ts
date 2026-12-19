@@ -1,5 +1,8 @@
 import { api } from "./api";
 
+// Enable only after the feedback API and database integration are deployed.
+export const feedbackIntegrationReady = false;
+
 export type FeedbackContext = {
   service: string;
   relatedEntityType: string | null;
