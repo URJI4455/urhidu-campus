@@ -1,7 +1,7 @@
 import { api } from "./api";
 
 // Enable only after the feedback API and database integration are deployed.
-export const feedbackIntegrationReady = false;
+export const feedbackIntegrationReady = true;
 
 export type FeedbackContext = {
   service: string;

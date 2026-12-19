@@ -11,6 +11,7 @@ import { registerVerificationRoutes } from "./routes/verification.js";
 import { registerMediaRoutes } from "./routes/media.js";
 import { registerMarketplaceRoutes } from "./routes/marketplace.js";
 import { registerLostFoundRoutes } from "./routes/lost-found.js";
+import { registerFeedbackRoutes } from "./routes/feedback.js";
 import { registerAdminRoutes } from "./routes/admin.js";
 import { registerNotificationRoutes } from "./routes/notifications.js";
 import { registerProfileRoutes } from "./routes/profile.js";
@@ -77,6 +78,7 @@ export async function buildApp() {
   registerMarketplaceRoutes(app);
   registerLostFoundRoutes(app);
   registerAdminRoutes(app);
+  registerFeedbackRoutes(app);
   registerNotificationRoutes(app);
   registerProfileRoutes(app);
   app.setNotFoundHandler((req, reply) =>
