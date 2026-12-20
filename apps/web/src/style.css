@@ -5,13 +5,13 @@
     -apple-system,
     "Segoe UI",
     sans-serif;
-  color: #0B1F44;
-  background: #F4F7FC;
+  color: #071B55;
+  background: #F7FAFE;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --primary: #1677FF;
-  --primary-soft: #EAF3FF;
-  --ink: #0B1F44;
+  --primary: #0868E8;
+  --primary-soft: #EAF4FF;
+  --ink: #071B55;
   --muted: #74758a;
   --line: #e7e8f2;
   --surface: #fff;
@@ -40,7 +40,7 @@ button {
   cursor: pointer;
 }
 a {
-  color: #1677FF;
+  color: #0868E8;
   text-decoration: none;
 }
 a:hover {
@@ -51,7 +51,7 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 3px solid #0B1F44;
+  outline: 3px solid #071B55;
   outline-offset: 2px;
 }
 .topbar {
@@ -75,18 +75,18 @@ select:focus-visible {
   color: var(--ink);
   font-size: 17px;
 }
-.brand-mark {
+.brand-logo {\n  width: 39px;\n  height: 39px;\n  object-fit: contain;\n  flex: 0 0 auto;\n}\n.brand-mark {
   display: grid;
   place-items: center;
   width: 34px;
   height: 34px;
   border-radius: 11px;
-  background: linear-gradient(135deg, #1677FF, #38BDF8);
+  background: linear-gradient(135deg, #0868E8, #16A8F0);
   color: #fff;
   font-weight: 800;
 }
 .brand-name { display: grid; gap: 1px; letter-spacing: .035em; line-height: 1; }
-.brand-name small { color: #1677FF; font-size: 8px; letter-spacing: .22em; font-weight: 800; }
+.brand-name small { color: #0868E8; font-size: 8px; letter-spacing: .22em; font-weight: 800; }
 .top-actions {
   display: flex;
   align-items: center;
@@ -94,7 +94,7 @@ select:focus-visible {
 }
 .user-chip {
   background: var(--primary-soft);
-  color: #0B1F44;
+  color: #071B55;
   border-radius: 99px;
   padding: 8px 12px;
   font-size: 13px;
@@ -160,7 +160,7 @@ select:focus-visible {
   box-shadow: 0 14px 32px rgba(32, 37, 77, 0.1);
 }
 .market-card {
-  background: linear-gradient(145deg, #fff 58%, #EAF3FF);
+  background: linear-gradient(145deg, #fff 58%, #EAF4FF);
 }
 .lost-card {
   background: linear-gradient(145deg, #fff 58%, #ecf8f4);
@@ -195,11 +195,11 @@ select:focus-visible {
   gap: 12px;
   align-items: flex-start;
   border: 1px solid #CFE0FF;
-  background: #EAF3FF;
+  background: #EAF4FF;
   border-radius: 12px;
   padding: 15px 17px;
   margin: 22px 0;
-  color: #0B1F44;
+  color: #071B55;
   line-height: 1.55;
   font-size: 13px;
 }
@@ -211,7 +211,7 @@ select:focus-visible {
   flex: 0 0 9px;
   height: 9px;
   border-radius: 50%;
-  background: #1677FF;
+  background: #0868E8;
   margin-top: 5px;
 }
 .callout.warning {
@@ -227,8 +227,8 @@ select:focus-visible {
   gap: 14px;
   padding: 12px 18px;
   border-bottom: 1px solid #CFE0FF;
-  background: #EAF3FF;
-  color: #0B1F44;
+  background: #EAF4FF;
+  color: #071B55;
   font-size: 14px;
 }
 .verification-banner .button {
@@ -265,15 +265,15 @@ select:focus-visible {
   place-items: center;
   width: 84px;
   height: 84px;
-  background: #1677FF;
+  background: #0868E8;
   color: white;
   border-radius: 28px;
   font-size: 48px;
   font-weight: 700;
   margin-bottom: 30px;
-  box-shadow: 0 12px 35px #1677FF44;
+  box-shadow: 0 12px 35px #0868E844;
 }
-.auth-aside h2 {
+.big-orb img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) invert(1); }\n.auth-aside h2 {
   font-size: 32px;
   letter-spacing: -0.03em;
   margin: 0 0 10px;
@@ -293,7 +293,7 @@ select:focus-visible {
 .tag {
   border-radius: 99px;
   background: var(--primary-soft);
-  color: #0B1F44;
+  color: #071B55;
   padding: 6px 10px;
   font-size: 11px;
   font-weight: 700;
@@ -412,12 +412,12 @@ select:focus-visible {
   z-index: 19;
   right: max(16px, env(safe-area-inset-right));
   bottom: calc(76px + env(safe-area-inset-bottom));
-  border: 1px solid #1677FF;
+  border: 1px solid #0868E8;
   border-radius: 24px;
-  background: #1677FF;
+  background: #0868E8;
   color: white;
   padding: 11px 16px;
-  box-shadow: 0 5px 18px #0B1F4438;
+  box-shadow: 0 5px 18px #071B5538;
   font-weight: 600;
 }
 .feedback-dialog {
@@ -430,7 +430,7 @@ select:focus-visible {
   color: var(--ink);
 }
 .feedback-dialog::backdrop {
-  background: #0B1F4466;
+  background: #071B5566;
 }
 .feedback-heading,
 .rating-options {
@@ -470,7 +470,7 @@ select:focus-visible {
   border-color: var(--primary);
 }
 .rating-options label:has(input:focus-visible) {
-  outline: 3px solid #0B1F44;
+  outline: 3px solid #071B55;
 }
 .feedback-error {
   color: #a62332;
@@ -489,7 +489,7 @@ select:focus-visible {
   font-size: 13px;
 }
 .button.primary {
-  background: #1677FF;
+  background: #0868E8;
   color: white;
 }
 .button.primary:hover {
@@ -497,11 +497,11 @@ select:focus-visible {
 }
 .button.secondary {
   background: white;
-  color: #0B1F44;
+  color: #071B55;
   border-color: #CFE0FF;
 }
 .button.secondary:hover {
-  background: #F4F7FC;
+  background: #F7FAFE;
 }
 .button.danger {
   background: #b42332;
@@ -571,7 +571,7 @@ select:focus-visible {
 .chip {
   border: 1px solid #CFE0FF;
   background: #fff;
-  color: #0B1F44;
+  color: #071B55;
   border-radius: 99px;
   padding: 7px 12px;
   font-size: 12px;
@@ -624,7 +624,7 @@ select:focus-visible {
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
   border-radius: 14px;
-  background: #F4F7FC;
+  background: #F7FAFE;
 }
 .detail-gallery::-webkit-scrollbar {
   display: none;
@@ -643,7 +643,7 @@ select:focus-visible {
   height: 100%;
   max-height: 440px;
   object-fit: contain;
-  background: #F4F7FC;
+  background: #F7FAFE;
   border-radius: 12px;
 }
 .gallery-placeholder {
@@ -717,8 +717,8 @@ select:focus-visible {
   flex: 0 0 auto;
   border-radius: 50%;
   overflow: hidden;
-  background: #EAF3FF;
-  color: #0B1F44;
+  background: #EAF4FF;
+  color: #071B55;
   font-weight: 700;
 }
 .avatar img {
@@ -733,7 +733,7 @@ select:focus-visible {
   width: 17px;
   height: 17px;
   border-radius: 50%;
-  background: #1677FF;
+  background: #0868E8;
   color: white;
   font-size: 11px;
   vertical-align: middle;
@@ -761,7 +761,7 @@ select:focus-visible {
   background: #f0f1fa;
   display: grid;
   place-items: center;
-  color: #38BDF8;
+  color: #16A8F0;
   font-size: 42px;
   overflow: hidden;
 }
@@ -827,7 +827,7 @@ select:focus-visible {
 }
 .empty-icon {
   font-size: 28px;
-  color: #1677FF;
+  color: #0868E8;
 }
 .empty h2 {
   font-size: 18px;
@@ -855,7 +855,7 @@ select:focus-visible {
   font-size: 12px;
 }
 .segmented button.selected {
-  background: #1677FF;
+  background: #0868E8;
   color: white;
 }
 .account-grid {
@@ -909,7 +909,7 @@ select:focus-visible {
 }
 .status {
   text-transform: capitalize;
-  color: #0B1F44;
+  color: #071B55;
 }
 .activity-row button {
   border: 0;
@@ -971,7 +971,7 @@ select:focus-visible {
 }
 .admin-sidebar button.selected {
   background: var(--primary-soft);
-  color: #0B1F44;
+  color: #071B55;
   font-weight: 700;
 }
 .admin-main {
@@ -1091,7 +1091,7 @@ tbody tr:last-child td {
   font-size: 10px;
 }
 .nav-item.active {
-  color: #0B1F44;
+  color: #071B55;
   font-weight: 700;
 }
 .toast {
@@ -1109,7 +1109,7 @@ tbody tr:last-child td {
 }
 .admin-sidebar button:hover,
 .nav-item:hover {
-  background: #EAF3FF;
+  background: #EAF4FF;
 }
 .button:active {
   transform: translateY(1px);
@@ -1332,7 +1332,7 @@ tbody tr:last-child td {
   height: 38px;
   flex: 0 0 38px;
   border-radius: 11px;
-  color: #0B1F44;
+  color: #071B55;
   background: var(--primary-soft);
   font-size: 20px;
 }
@@ -1373,7 +1373,7 @@ tbody tr:last-child td {
 .help-categories a[aria-current="page"] {
   background: var(--primary-soft);
   border-color: var(--primary);
-  color: #0B1F44;
+  color: #071B55;
 }
 .help-content {
   background: var(--surface);
@@ -1394,7 +1394,7 @@ tbody tr:last-child td {
   font-weight: 600;
 }
 .help-item summary:focus-visible {
-  outline: 3px solid #0B1F44;
+  outline: 3px solid #071B55;
   outline-offset: 2px;
 }
 .help-answer {
