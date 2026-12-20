@@ -75,7 +75,13 @@ select:focus-visible {
   color: var(--ink);
   font-size: 17px;
 }
-.brand-logo {\n  width: 39px;\n  height: 39px;\n  object-fit: contain;\n  flex: 0 0 auto;\n}\n.brand-mark {
+.brand-logo {
+  width: 39px;
+  height: 39px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+.brand-mark {
   display: grid;
   place-items: center;
   width: 34px;
@@ -263,17 +269,16 @@ select:focus-visible {
 .big-orb {
   display: grid;
   place-items: center;
-  width: 84px;
-  height: 84px;
-  background: #0868E8;
-  color: white;
-  border-radius: 28px;
-  font-size: 48px;
-  font-weight: 700;
+  width: 92px;
+  height: 92px;
+  padding: 13px;
+  background: linear-gradient(145deg, #0878F9, #071B55);
+  border-radius: 30px;
   margin-bottom: 30px;
   box-shadow: 0 12px 35px #0868E844;
 }
-.big-orb img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) invert(1); }\n.auth-aside h2 {
+.big-orb img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) invert(1); }
+.auth-aside h2 {
   font-size: 32px;
   letter-spacing: -0.03em;
   margin: 0 0 10px;
