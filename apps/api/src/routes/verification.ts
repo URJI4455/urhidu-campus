@@ -126,7 +126,7 @@ export function registerVerificationRoutes(app: FastifyInstance) {
           error: {
             code: "IDENTITY_REVIEW_REQUIRED",
             message:
-              "This student identity is already associated with an account. Contact Campus Share support if you believe this is an error.",
+              "This student identity is already associated with an account. Contact Campus support if you believe this is an error.",
           },
         });
       const prior = await query<any>(

@@ -9,7 +9,7 @@ import { helpCategories, helpCenterView } from "./help-center";
 function fixture() {
   const root = document.createElement("div");
   root.innerHTML = `<main id="main"><section class="panel"><h2>Restrictions & appeals</h2><form id="student-appeal-form"></form></section>
-    <div data-install-slot="account">Install Campus Share</div>
+    <div data-install-slot="account">Install Campus</div>
     <div class="account-grid"><section class="panel"><h2>Student verification</h2><form id="verification-form"></form></section>
     <section class="panel"><h2>Profile</h2><form id="profile-form"><label><input name="username"/></label><label><textarea name="bio"></textarea></label></form>
     <hr/><h3>Notification email settings</h3><form id="notification-preferences"></form>
@@ -75,7 +75,7 @@ describe("Help Center", () => {
       }
       if (category.id === "general")
         expect(details[0].querySelector("summary")?.textContent).toBe(
-          "Is using and listing on Campus Share free?",
+          "Is using and listing on Campus free?",
         );
     }
   });

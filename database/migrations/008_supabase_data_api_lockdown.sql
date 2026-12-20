@@ -1,4 +1,4 @@
--- Campus Share uses PostgreSQL directly from its API server, not Supabase's
+-- Campus uses PostgreSQL directly from its API server, not Supabase's
 -- PostgREST Data API. Keep the app's public-schema objects unavailable to
 -- Supabase client roles, including service_role, while preserving schema USAGE
 -- needed by Supabase platform services. The direct database owner remains able

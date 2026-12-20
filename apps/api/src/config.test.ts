@@ -9,7 +9,7 @@ const valid = {
   DATA_ENCRYPTION_KEY: "2".repeat(64),
   IDENTITY_HMAC_KEY: "3".repeat(64),
   RESEND_API_KEY: "re_live_key_from_provider_123456",
-  EMAIL_FROM: "Campus Share <no-reply@campus-share.org>",
+  EMAIL_FROM: "Campus <no-reply@campus-share.org>",
   WEB_ORIGIN: "https://campus-share-web.onrender.com",
   R2_ENDPOINT: "https://account123.r2.cloudflarestorage.com",
   R2_BUCKET: "campus-share-media",

@@ -6,7 +6,7 @@ The supported MVP deployment in `render.yaml` creates a Render API web service a
 
 1. Push this project, including `render.yaml`, to the GitHub repository you want Render to deploy.
 2. In Supabase, open the project’s **Connect** dialog and copy the **Session pooler** connection string. Render’s IPv4 network can use this endpoint; do not use the transaction pooler for this long-running API. URL-encode reserved characters in the database password.
-   Migration `008_supabase_data_api_lockdown.sql` revokes access to Campus Share tables, sequences, and functions from Supabase's `anon`, `authenticated`, and `service_role` Data API roles. The app connects as the database owner over PostgreSQL; do not connect a Supabase browser client directly to these tables.
+   Migration `008_supabase_data_api_lockdown.sql` revokes access to Campus tables, sequences, and functions from Supabase's `anon`, `authenticated`, and `service_role` Data API roles. The app connects as the database owner over PostgreSQL; do not connect a Supabase browser client directly to these tables.
 3. Create a private R2 bucket and an R2 access key limited to that bucket. Keep public access disabled.
 4. Verify the sending domain in Resend and choose its sender address for `EMAIL_FROM`.
 5. Generate three different 32-byte hex secrets locally:

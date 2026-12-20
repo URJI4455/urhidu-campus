@@ -42,16 +42,16 @@ for (const viewport of [
     await expect(
       page.getByRole("heading", { name: "Help Center" }),
     ).toBeVisible();
-    const free = page.getByText("Is using and listing on Campus Share free?", {
+    const free = page.getByText("Is using and listing on Campus free?", {
       exact: true,
     });
     await free.click();
     await expect(
-      page.getByText(/Campus Share has no registration/),
+      page.getByText(/Campus has no registration/),
     ).toBeVisible();
     await free.click();
     await expect(
-      page.getByText(/Campus Share has no registration/),
+      page.getByText(/Campus has no registration/),
     ).toBeHidden();
     await page.getByRole("link", { name: "Marketplace" }).click();
     await page

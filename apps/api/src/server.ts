@@ -115,7 +115,7 @@ if (process.env.NODE_ENV !== "test" && process.env.WORKER_ENABLED !== "false")
   startWorker();
 const port = Number(process.env.PORT ?? 3000);
 await app.listen({ host: process.env.HOST ?? "0.0.0.0", port });
-app.log.info(`Campus Share API listening on ${port}`);
+app.log.info(`Campus API listening on ${port}`);
 const close = async () => {
   await app.close();
   await pool.end();

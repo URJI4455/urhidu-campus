@@ -66,7 +66,7 @@ describe("installation", () => {
     vi.advanceTimersByTime(BANNER_DELAY);
     expect(home.textContent).toBe("");
     vi.advanceTimersByTime(1);
-    expect(home.textContent).toContain("Install Campus Share");
+    expect(home.textContent).toContain("Install Campus");
   });
 
   it("excludes background time and resumes the foreground clock", () => {
@@ -79,7 +79,7 @@ describe("installation", () => {
     vi.advanceTimersByTime(40_000);
     expect(home.textContent).toBe("");
     vi.advanceTimersByTime(1);
-    expect(home.textContent).toContain("Install Campus Share");
+    expect(home.textContent).toContain("Install Campus");
   });
 
   it("persists dismissal across navigation and sessions while retaining the account action", () => {
@@ -89,14 +89,14 @@ describe("installation", () => {
     expect(home.textContent).toBe("");
     mountAccount();
     expect(account.querySelector("[data-install-action]")?.textContent).toBe(
-      "Install Campus Share",
+      "Install Campus",
     );
     restart();
     mountHome();
     vi.advanceTimersByTime(BANNER_DELAY + 1);
     expect(home.textContent).toBe("");
     mountAccount();
-    expect(account.textContent).toContain("Install Campus Share");
+    expect(account.textContent).toContain("Install Campus");
   });
 
   it("waits for appinstalled even after a prompt is accepted", async () => {
@@ -166,7 +166,7 @@ describe("installation", () => {
     vi.advanceTimersByTime(120_000);
     window.dispatchEvent(new Event("pageshow"));
     vi.advanceTimersByTime(30_001);
-    expect(home.textContent).toContain("Install Campus Share");
+    expect(home.textContent).toContain("Install Campus");
   });
 
   it("offers instructions when no native prompt is available", () => {
@@ -177,9 +177,9 @@ describe("installation", () => {
     account.querySelector<HTMLButtonElement>("[data-install-action]")!.click();
     expect(
       document.querySelector(".install-instructions")?.textContent,
-    ).toContain("Install Campus Share");
+    ).toContain("Install Campus");
     document.querySelector(".install-instructions")?.remove();
-    expect(account.textContent).toContain("Install Campus Share");
+    expect(account.textContent).toContain("Install Campus");
   });
 
   it("does not extend the confirmation on reload or repeated installation events", () => {

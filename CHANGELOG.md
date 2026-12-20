@@ -2,7 +2,7 @@
 
 ## 1.5.1
 
-- Lock down Supabase Data API roles from Campus Share tables, sequences, and functions, including privileges inherited by future objects.
+- Lock down Supabase Data API roles from Campus tables, sequences, and functions, including privileges inherited by future objects.
 - Document direct PostgreSQL access as the only supported app database path.
 
 ## 1.5.0

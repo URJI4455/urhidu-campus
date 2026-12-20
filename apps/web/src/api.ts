@@ -1,6 +1,6 @@
 const API =
   import.meta.env.VITE_API_BASE ??
-  (import.meta.env.DEV ? "http://localhost:3000/api/v1" : "/api/v1");
+  (import.meta.env.DEV ? "http://localhost:3000/api/v1" : "https://api.campus.urhidu.com/api/v1");
 let csrfToken = "";
 export type ApiError = Error & {
   status?: number;

@@ -1,4 +1,4 @@
-# Campus Share implementation amendment v1.2
+# Campus implementation amendment v1.2
 
 Date: 15 December 2026
 

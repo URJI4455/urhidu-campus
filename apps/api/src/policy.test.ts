@@ -11,7 +11,7 @@ const description =
   "A well maintained item with clear details about its condition, accessories, pickup arrangements, and useful information for a student before contacting its owner. "
     .repeat(2)
     .slice(0, 350);
-describe("Campus Share policy", () => {
+describe("Campus policy", () => {
   it("rejects impossible calendar dates before database insertion", () => {
     expect(isValidCalendarDate("2024-02-29")).toBe(true);
     expect(isValidCalendarDate("2026-02-31")).toBe(false);

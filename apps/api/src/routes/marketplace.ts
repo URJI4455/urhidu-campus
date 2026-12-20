@@ -274,7 +274,7 @@ export function registerMarketplaceRoutes(app: FastifyInstance) {
           telegram: rows[0].contact_telegram_private,
         },
         warning:
-          "This contact detail is shared by the student. Use it respectfully; communication happens outside Campus Share.",
+          "This contact detail is shared by the student. Use it respectfully; communication happens outside Campus.",
       };
     },
   );

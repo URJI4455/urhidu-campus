@@ -75,8 +75,8 @@ async function processEvent(id: string, type: string, payload: any) {
     await sendEmail(
       user.rows[0].email,
       verify
-        ? "Verify your Campus Share email"
-        : "Reset your Campus Share password",
+        ? "Verify your Campus email"
+        : "Reset your Campus password",
       `<p>${verify ? "Confirm your email" : "Choose a new password"} to continue.</p><p><a href="${link}">${verify ? "Verify email" : "Reset password"}</a></p>`,
     );
     await query(
@@ -201,7 +201,7 @@ async function processEvent(id: string, type: string, payload: any) {
         id,
         payload.userId,
         "Content removed",
-        "A Campus Share moderator removed content after review. You may submit one appeal within 14 days.",
+        "A Campus moderator removed content after review. You may submit one appeal within 14 days.",
         "B",
         "content.removed",
         appUrl("/?page=account"),
@@ -215,8 +215,8 @@ async function processEvent(id: string, type: string, payload: any) {
       const recipient = decryptSecret(rows[0].recipient_encrypted);
       await sendEmail(
         recipient,
-        "Campus Share account deleted",
-        "<p>Your Campus Share account has been deleted. This account cannot be reactivated.</p><p>Student identity reuse is subject to the published cooldown and any active identity-protection hold.</p>",
+        "Campus account deleted",
+        "<p>Your Campus account has been deleted. This account cannot be reactivated.</p><p>Student identity reuse is subject to the published cooldown and any active identity-protection hold.</p>",
       );
       await query("DELETE FROM deletion_mail_queue WHERE id=$1", [rows[0].id]);
     }

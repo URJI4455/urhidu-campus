@@ -17,7 +17,7 @@ export async function sendEmail(to: string, subject: string, html: string) {
     return { id: `dev-${Date.now()}` };
   }
   const { data, error } = await resend.emails.send({
-    from: process.env.EMAIL_FROM || "Campus Share <no-reply@example.edu>",
+    from: process.env.EMAIL_FROM || "Campus <no-reply@example.edu>",
     to,
     subject,
     html,
