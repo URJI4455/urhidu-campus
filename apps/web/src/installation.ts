@@ -1,4 +1,4 @@
-const STORAGE_KEY = "campus-share-installation";
+const STORAGE_KEY = "urhidu-campus-installation";
 export const BANNER_DELAY = 60_000;
 export const CONFIRMATION_DURATION = 5 * 60_000;
 
@@ -217,9 +217,9 @@ export class InstallationController {
       this.renderSlot(
         this.home,
         success || offer
-          ? `<section class="install-banner" aria-label="Campus Share installation">
-            <div><strong>${success ? "App Installed" : "Install Campus Share"}</strong>
-            <p>${success ? "Campus Share is ready to open as an app." : "Keep Campus Share handy on your device."}</p></div>
+          ? `<section class="install-banner" aria-label="Campus installation">
+            <div><strong>${success ? "App Installed" : "Install Campus"}</strong>
+            <p>${success ? "Campus is ready to open as an app." : "Keep Campus handy on your device."}</p></div>
             ${offer ? '<button class="button primary" type="button" data-install-action>Install</button>' : ""}
             <button class="install-close" type="button" data-install-dismiss aria-label="Dismiss installation banner">×</button>
           </section>`
@@ -231,9 +231,9 @@ export class InstallationController {
         this.account,
         status === "hidden"
           ? ""
-          : `<section class="panel install-account"><h2>${status === "installed" ? "Installed" : "Install Campus Share"}</h2>
-          <p>${status === "installed" ? "Campus Share is installed on this device." : "Add Campus Share to your device for easy access."}</p>
-          ${status === "install" ? '<button class="button primary" type="button" data-install-action>Install Campus Share</button>' : '<p role="status">App Installed</p>'}
+          : `<section class="panel install-account"><h2>${status === "installed" ? "Installed" : "Install Campus"}</h2>
+          <p>${status === "installed" ? "Campus is installed on this device." : "Add Campus to your device for easy access."}</p>
+          ${status === "install" ? '<button class="button primary" type="button" data-install-action>Install Campus</button>' : '<p role="status">App Installed</p>'}
         </section>`,
       );
     }
@@ -294,13 +294,13 @@ export class InstallationController {
     const android = /Android/i.test(navigator.userAgent);
     const dialog = document.createElement("dialog");
     dialog.className = "app-dialog install-instructions";
-    dialog.innerHTML = `<form method="dialog" class="form-stack"><h2>Install Campus Share</h2>
+    dialog.innerHTML = `<form method="dialog" class="form-stack"><h2>Install Campus</h2>
       <p>${
         ios
-          ? "In Safari, tap Share, then Add to Home Screen. Open Campus Share from your Home Screen to confirm installation."
+          ? "In Safari, tap Share, then Add to Home Screen. Open Campus from your Home Screen to confirm installation."
           : android
             ? "Open your browser menu and choose Install app or Add to Home screen. Open the installed app to confirm."
-            : "Use your browser's install icon in the address bar or choose Install Campus Share from the browser menu, if available."
+            : "Use your browser's install icon in the address bar or choose Install Campus from the browser menu, if available."
       }</p>
       <button class="button primary">Close</button></form>`;
     dialog.addEventListener("close", () => dialog.remove(), { once: true });

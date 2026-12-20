@@ -1,11 +1,11 @@
 {
-  "name": "Campus Share",
-  "short_name": "Campus Share",
+  "name": "Campus",
+  "short_name": "Campus",
   "description": "A verified-student marketplace and Lost & Found service.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F5F6FC",
-  "theme_color": "#4C4DD3",
+  "theme_color": "#071B55",
   "icons": [
     {
       "src": "/icon.svg",

@@ -1,10 +1,10 @@
-# Campus Share
+# Campus
 
-Campus Share is a Haramaya University student community MVP with a student marketplace, Lost & Found, account and email verification, student-ID verification, notifications, moderation, Founder administration, analytics, and audit trails.
+Campus is a Haramaya University student community MVP with a student marketplace, Lost & Found, account and email verification, student-ID verification, notifications, moderation, Founder administration, analytics, and audit trails.
 
 Marketplace and Lost & Found descriptions must contain 30–500 characters. Existing databases apply this rule through migration `002_description_minimum_30.sql`; run `pnpm db:migrate` after updating the code.
 
-The seed always installs Haramaya University (`HU`), its MVP campuses (`Main`, `HIT`, `Station`), and the configured academic units. Academic-unit names and campus placement are based on the official [HU campus listing](https://www.haramaya.edu.et/haramaya-university/campuses/), [undergraduate programs](https://www.haramaya.edu.et/freshmandirectorate/academic-program/freshman-undergraduate-academic-programs/), [CCI](https://www.haramaya.edu.et/cci/about/), [HiT](https://www.haramaya.edu.et/hit/academics/), and [CVM](https://www.haramaya.edu.et/cvm/) pages. Marketplace and Lost & Found categories are candidate Campus Share taxonomy, not HU reference data.
+The seed always installs Haramaya University (`HU`), its MVP campuses (`Main`, `HIT`, `Station`), and the configured academic units. Academic-unit names and campus placement are based on the official [HU campus listing](https://www.haramaya.edu.et/haramaya-university/campuses/), [undergraduate programs](https://www.haramaya.edu.et/freshmandirectorate/academic-program/freshman-undergraduate-academic-programs/), [CCI](https://www.haramaya.edu.et/cci/about/), [HiT](https://www.haramaya.edu.et/hit/academics/), and [CVM](https://www.haramaya.edu.et/cvm/) pages. Marketplace and Lost & Found categories are candidate Campus taxonomy, not HU reference data.
 
 ## Requirements
 

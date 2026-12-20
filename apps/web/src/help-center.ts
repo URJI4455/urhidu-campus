@@ -25,12 +25,12 @@ export const helpCategories: Category[] = [
     guides: [],
     faqs: [
       q(
-        "Is using and listing on Campus Share free?",
-        "Yes. Campus Share has no registration, listing or subscription fees for students. Students may agree on payments directly for products or borrowing arrangements. Campus Share does not handle those payments.",
+        "Is using and listing on Campus free?",
+        "Yes. Campus has no registration, listing or subscription fees for students. Students may agree on payments directly for products or borrowing arrangements. Campus does not handle those payments.",
       ),
       q(
-        "Who can use Campus Share?",
-        "Campus Share is for Haramaya University students. You can create an account and view general information before student verification. Verified students can use Marketplace and Lost & Found, subject to any applicable restrictions.",
+        "Who can use Campus?",
+        "Campus is for Haramaya University students. You can create an account and view general information before student verification. Verified students can use Marketplace and Lost & Found, subject to any applicable restrictions.",
       ),
       q(
         "How does student verification work?",
@@ -47,9 +47,9 @@ export const helpCategories: Category[] = [
     title: "Getting Started",
     guides: [
       g(
-        "Creating a Campus Share account",
-        "Create your basic Campus Share account.",
-        "When you are new to Campus Share.",
+        "Creating a Campus account",
+        "Create your basic Campus account.",
+        "When you are new to Campus.",
         [
           "Choose Create account on the sign-in screen.",
           "Enter your email, username and password, then create the account.",
@@ -71,7 +71,7 @@ export const helpCategories: Category[] = [
         "A request for more information can be answered. After a rejection, one corrected resubmission is allowed.",
       ),
       g(
-        "Navigating Campus Share",
+        "Navigating Campus",
         "Find the main student areas.",
         "When exploring the app.",
         [
@@ -150,7 +150,7 @@ export const helpCategories: Category[] = [
           "Complete the description and contact fields. For borrow requires 1–4 photos.",
           "Discuss the arrangement directly with the other student.",
         ],
-        "Campus Share does not manage a security deposit or confirm the transaction.",
+        "Campus does not manage a security deposit or confirm the transaction.",
       ),
       g(
         "Viewing listing details and revealing contact",
@@ -182,7 +182,7 @@ export const helpCategories: Category[] = [
       ),
       q(
         "How does Borrow & Lend work?",
-        "For borrow lists a daily fee and Wanted to borrow lists a maximum daily budget. Set a duration of 1–30 days and arrange terms directly. Campus Share does not manage a security deposit.",
+        "For borrow lists a daily fee and Wanted to borrow lists a maximum daily budget. Set a duration of 1–30 days and arrange terms directly. Campus does not manage a security deposit.",
       ),
       q(
         "How do I contact a seller?",
@@ -215,7 +215,7 @@ export const helpCategories: Category[] = [
           "Enter the item name, category, found location and date.",
           "Add a description, one photo and a publication contact, then submit.",
         ],
-        "Campus Share does not take custody or certify ownership. Avoid showing sensitive details in photos.",
+        "Campus does not take custody or certify ownership. Avoid showing sensitive details in photos.",
       ),
       g(
         "Viewing a report and contacting its publisher",
@@ -338,7 +338,7 @@ export const helpCategories: Category[] = [
     title: "Notifications",
     guides: [
       g(
-        "Understanding Campus Share notifications",
+        "Understanding Campus notifications",
         "Notifications show account and service updates.",
         "When you receive an update or want to check your notices.",
         [
@@ -372,35 +372,35 @@ export const helpCategories: Category[] = [
     title: "App Installation",
     guides: [
       g(
-        "Installing Campus Share on Android",
+        "Installing Campus on Android",
         "Add the web app to your device.",
-        "When you want to open Campus Share from your home screen.",
+        "When you want to open Campus from your home screen.",
         [
-          "Open Campus Share in a supported browser.",
-          "Open Account and select App installation, then Install Campus Share.",
+          "Open Campus in a supported browser.",
+          "Open Account and select App installation, then Install Campus.",
           "Use the browser installation prompt if offered.",
           "Open the installed app to confirm when needed.",
         ],
         "The home banner may also appear after more than 60 seconds of foreground use.",
       ),
       g(
-        "Installing Campus Share on iPhone",
-        "Add Campus Share to the Home Screen in Safari.",
+        "Installing Campus on iPhone",
+        "Add Campus to the Home Screen in Safari.",
         "When using an iPhone or iPad.",
         [
-          "Open Campus Share in Safari.",
+          "Open Campus in Safari.",
           "Tap Share and choose Add to Home Screen.",
-          "Confirm the addition, then open Campus Share from the Home Screen.",
+          "Confirm the addition, then open Campus from the Home Screen.",
         ],
         "Standalone mode confirms installation when the installed app is opened.",
       ),
       g(
-        "Installing Campus Share on desktop",
+        "Installing Campus on desktop",
         "Install the web app from a supported desktop browser.",
         "When you want a separate app window.",
         [
           "Open Account, then App installation.",
-          "Select Install Campus Share and follow the browser prompt if available.",
+          "Select Install Campus and follow the browser prompt if available.",
           "If needed, use the browser’s install icon or menu option.",
         ],
         "Available options depend on your browser.",
@@ -419,12 +419,12 @@ export const helpCategories: Category[] = [
     ],
     faqs: [
       q(
-        "Can I install Campus Share on my phone?",
+        "Can I install Campus on my phone?",
         "Yes. Use the Account installation option when your browser offers it. On iPhone, open Safari’s Share menu and choose Add to Home Screen, then open the app.",
       ),
       q(
-        "Does installing Campus Share require a separate application download?",
-        "Campus Share is an installable web application. Your browser adds it to your device; no separate app-store download is required.",
+        "Does installing Campus require a separate application download?",
+        "Campus is an installable web application. Your browser adds it to your device; no separate app-store download is required.",
       ),
     ],
   },
@@ -433,7 +433,7 @@ export const helpCategories: Category[] = [
     title: "Safety & Platform Rules",
     guides: [
       g(
-        "Using Campus Share responsibly",
+        "Using Campus responsibly",
         "Keep campus exchanges considerate and clear.",
         "When publishing or contacting another student.",
         [
@@ -441,7 +441,7 @@ export const helpCategories: Category[] = [
           "Arrange transactions directly and use the provided contact details responsibly.",
           "Avoid prohibited items, scams, spam and harassment.",
         ],
-        "Campus Share does not certify transactions or ownership.",
+        "Campus does not certify transactions or ownership.",
       ),
       g(
         "Understanding platform restrictions",
@@ -490,7 +490,7 @@ export function helpCenterView(categoryId: string | null): string {
     helpCategories.find((c) => c.id === categoryId) ?? helpCategories[0];
   const details = (title: string, body: string) =>
     `<details class="help-item"><summary>${esc(title)}</summary><div class="help-answer">${body}</div></details>`;
-  return `<div class="page-heading"><p class="eyebrow">HELP & INFORMATION</p><h1>Help Center</h1><p>Explore guides and frequently asked questions about Campus Share.</p></div>
+  return `<div class="page-heading"><p class="eyebrow">HELP & INFORMATION</p><h1>Help Center</h1><p>Explore guides and frequently asked questions about Campus.</p></div>
     <button class="link-button" type="button" data-page="account">‹ Back to Account</button>
     <nav class="help-categories" aria-label="Help categories">${helpCategories
       .map(
