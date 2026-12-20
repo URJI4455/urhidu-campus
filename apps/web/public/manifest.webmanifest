@@ -1,11 +1,11 @@
 {
-  "name": "Campus Share",
-  "short_name": "Campus Share",
+  "name": "URHIDU Campus",
+  "short_name": "URHIDU Campus",
   "description": "A verified-student marketplace and Lost & Found service.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F5F6FC",
-  "theme_color": "#4C4DD3",
+  "theme_color": "#1677FF",
   "icons": [
     {
       "src": "/icon.svg",
