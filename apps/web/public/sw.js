@@ -1,4 +1,4 @@
-const CACHE = "campus-share-static-v1";
+const CACHE = "urhidu-campus-static-v2";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     caches
