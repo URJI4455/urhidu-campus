@@ -57,7 +57,7 @@ export function feedbackContext(
 }
 
 export function feedbackButton(): string {
-  return '<button type="button" class="feedback-trigger" aria-label="Give feedback">✎ <span>Feedback</span></button>';
+  return '<button type="button" class="feedback-trigger" aria-label="Give feedback"><span class="feedback-icon" aria-hidden="true">✎</span> <span>Feedback</span></button>';
 }
 
 export function bindFeedback(scope: ParentNode, context: FeedbackContext) {

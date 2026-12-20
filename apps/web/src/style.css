@@ -1,19 +1,22 @@
 :root {
-  font-family:
-    Inter,
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    sans-serif;
-  color: #071B55;
-  background: #F7FAFE;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: #f5f9ff;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --primary: #0878F9;
-  --primary-soft: #EAF4FF;
-  --ink: #071B55;
-  --muted: #74758a;
-  --line: #e7e8f2;
+  --brand-navy: #001853;
+  --brand-blue: #005bf6;
+  --brand-sky: #5ebcfd;
+  --brand-pale: #d7edfe;
+  --brand-deep: #0048bd;
+  --brand-wash: #edf6ff;
+  --brand-line: #c5dff8;
+  --brand-gradient: linear-gradient(120deg, var(--brand-blue), var(--brand-deep));
+  --primary: var(--brand-blue);
+  --primary-soft: var(--brand-wash);
+  --ink: var(--brand-navy);
+  --muted: #506481;
+  --line: #dce7f5;
   --surface: #fff;
   --danger: #b42332;
   --success: #16794e;
@@ -40,7 +43,7 @@ button {
   cursor: pointer;
 }
 a {
-  color: #0878F9;
+  color: var(--brand-blue);
   text-decoration: none;
 }
 a:hover {
@@ -51,7 +54,7 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 3px solid #071B55;
+  outline: 3px solid var(--brand-navy);
   outline-offset: 2px;
 }
 .topbar {
@@ -87,12 +90,12 @@ select:focus-visible {
   width: 34px;
   height: 34px;
   border-radius: 11px;
-  background: linear-gradient(135deg, #0868E8, #16A8F0);
+  background: linear-gradient(135deg, #0868E8, var(--brand-sky));
   color: #fff;
   font-weight: 800;
 }
 .brand-name { display: grid; gap: 1px; letter-spacing: .035em; line-height: 1; }
-.brand-name small { color: #0878F9; font-size: 8px; letter-spacing: .22em; font-weight: 800; }
+.brand-name small { color: var(--brand-blue); font-size: 8px; letter-spacing: .22em; font-weight: 800; }
 .top-actions {
   display: flex;
   align-items: center;
@@ -100,7 +103,7 @@ select:focus-visible {
 }
 .user-chip {
   background: var(--primary-soft);
-  color: #071B55;
+  color: var(--brand-navy);
   border-radius: 99px;
   padding: 8px 12px;
   font-size: 13px;
@@ -124,7 +127,7 @@ select:focus-visible {
   margin: 0 0 28px;
 }
 .eyebrow {
-  color: #125ED1;
+  color: var(--brand-deep);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.09em;
@@ -166,7 +169,7 @@ select:focus-visible {
   box-shadow: 0 14px 32px rgba(32, 37, 77, 0.1);
 }
 .market-card {
-  background: linear-gradient(145deg, #fff 58%, #EAF4FF);
+  background: linear-gradient(145deg, #fff 58%, var(--brand-wash));
 }
 .lost-card {
   background: linear-gradient(145deg, #fff 58%, #ecf8f4);
@@ -200,12 +203,12 @@ select:focus-visible {
   display: flex;
   gap: 12px;
   align-items: flex-start;
-  border: 1px solid #CFE0FF;
-  background: #EAF4FF;
+  border: 1px solid var(--brand-line);
+  background: var(--brand-wash);
   border-radius: 12px;
   padding: 15px 17px;
   margin: 22px 0;
-  color: #071B55;
+  color: var(--brand-navy);
   line-height: 1.55;
   font-size: 13px;
 }
@@ -217,7 +220,7 @@ select:focus-visible {
   flex: 0 0 9px;
   height: 9px;
   border-radius: 50%;
-  background: #0878F9;
+  background: var(--brand-blue);
   margin-top: 5px;
 }
 .callout.warning {
@@ -232,9 +235,9 @@ select:focus-visible {
   justify-content: center;
   gap: 14px;
   padding: 12px 18px;
-  border-bottom: 1px solid #CFE0FF;
-  background: #EAF4FF;
-  color: #071B55;
+  border-bottom: 1px solid var(--brand-line);
+  background: var(--brand-wash);
+  color: var(--brand-navy);
   font-size: 14px;
 }
 .verification-banner .button {
@@ -266,18 +269,24 @@ select:focus-visible {
 .auth-aside {
   padding: 24px 12px;
 }
-.big-orb {
-  display: grid;
-  place-items: center;
-  width: 92px;
-  height: 92px;
-  padding: 13px;
-  background: linear-gradient(145deg, #0878F9, #071B55);
-  border-radius: 30px;
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
   margin-bottom: 30px;
-  box-shadow: 0 12px 35px #0868E844;
 }
-.big-orb img { width: 100%; height: 100%; object-fit: contain; filter: brightness(0) invert(1); }
+.auth-brand .brand-logo {
+  width: 78px;
+  height: 78px;
+}
+.auth-brand .brand-name {
+  font-size: 32px;
+  letter-spacing: -0.035em;
+}
+.auth-brand .brand-name small {
+  font-size: 12px;
+  letter-spacing: 0.22em;
+}
 .auth-aside h2 {
   font-size: 32px;
   letter-spacing: -0.03em;
@@ -298,7 +307,7 @@ select:focus-visible {
 .tag {
   border-radius: 99px;
   background: var(--primary-soft);
-  color: #071B55;
+  color: var(--brand-navy);
   padding: 6px 10px;
   font-size: 11px;
   font-weight: 700;
@@ -417,12 +426,12 @@ select:focus-visible {
   z-index: 19;
   right: max(16px, env(safe-area-inset-right));
   bottom: calc(76px + env(safe-area-inset-bottom));
-  border: 1px solid #0878F9;
+  border: 1px solid var(--brand-deep);
   border-radius: 24px;
-  background: #0878F9;
+  background: linear-gradient(120deg, var(--brand-navy), var(--brand-deep));
   color: white;
   padding: 11px 16px;
-  box-shadow: 0 5px 18px #071B5538;
+  box-shadow: 0 5px 18px #00185338;
   font-weight: 600;
 }
 .feedback-dialog {
@@ -435,7 +444,7 @@ select:focus-visible {
   color: var(--ink);
 }
 .feedback-dialog::backdrop {
-  background: #071B5566;
+  background: #00185366;
 }
 .feedback-heading,
 .rating-options {
@@ -475,7 +484,7 @@ select:focus-visible {
   border-color: var(--primary);
 }
 .rating-options label:has(input:focus-visible) {
-  outline: 3px solid #071B55;
+  outline: 3px solid var(--brand-navy);
 }
 .feedback-error {
   color: #a62332;
@@ -494,19 +503,19 @@ select:focus-visible {
   font-size: 13px;
 }
 .button.primary {
-  background: #0878F9;
+  background: var(--brand-gradient);
   color: white;
 }
 .button.primary:hover {
-  background: #0758D8;
+  background: var(--brand-deep);
 }
 .button.secondary {
   background: white;
-  color: #071B55;
-  border-color: #CFE0FF;
+  color: var(--brand-navy);
+  border-color: var(--brand-line);
 }
 .button.secondary:hover {
-  background: #F7FAFE;
+  background: var(--brand-wash);
 }
 .button.danger {
   background: #b42332;
@@ -574,9 +583,9 @@ select:focus-visible {
   margin: 14px 0 22px;
 }
 .chip {
-  border: 1px solid #CFE0FF;
+  border: 1px solid var(--brand-line);
   background: #fff;
-  color: #071B55;
+  color: var(--brand-navy);
   border-radius: 99px;
   padding: 7px 12px;
   font-size: 12px;
@@ -629,7 +638,7 @@ select:focus-visible {
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
   border-radius: 14px;
-  background: #F7FAFE;
+  background: var(--brand-wash);
 }
 .detail-gallery::-webkit-scrollbar {
   display: none;
@@ -648,7 +657,7 @@ select:focus-visible {
   height: 100%;
   max-height: 440px;
   object-fit: contain;
-  background: #F7FAFE;
+  background: var(--brand-wash);
   border-radius: 12px;
 }
 .gallery-placeholder {
@@ -722,8 +731,8 @@ select:focus-visible {
   flex: 0 0 auto;
   border-radius: 50%;
   overflow: hidden;
-  background: #EAF4FF;
-  color: #071B55;
+  background: var(--brand-wash);
+  color: var(--brand-navy);
   font-weight: 700;
 }
 .avatar img {
@@ -738,7 +747,7 @@ select:focus-visible {
   width: 17px;
   height: 17px;
   border-radius: 50%;
-  background: #0878F9;
+  background: var(--brand-blue);
   color: white;
   font-size: 11px;
   vertical-align: middle;
@@ -766,7 +775,7 @@ select:focus-visible {
   background: #f0f1fa;
   display: grid;
   place-items: center;
-  color: #16A8F0;
+  color: var(--brand-sky);
   font-size: 42px;
   overflow: hidden;
 }
@@ -832,7 +841,7 @@ select:focus-visible {
 }
 .empty-icon {
   font-size: 28px;
-  color: #0878F9;
+  color: var(--brand-blue);
 }
 .empty h2 {
   font-size: 18px;
@@ -860,7 +869,7 @@ select:focus-visible {
   font-size: 12px;
 }
 .segmented button.selected {
-  background: #0878F9;
+  background: var(--brand-blue);
   color: white;
 }
 .account-grid {
@@ -914,12 +923,12 @@ select:focus-visible {
 }
 .status {
   text-transform: capitalize;
-  color: #071B55;
+  color: var(--brand-navy);
 }
 .activity-row button {
   border: 0;
   background: none;
-  color: #125ED1;
+  color: var(--brand-deep);
   font-size: 12px;
   font-weight: 600;
 }
@@ -976,7 +985,7 @@ select:focus-visible {
 }
 .admin-sidebar button.selected {
   background: var(--primary-soft);
-  color: #071B55;
+  color: var(--brand-navy);
   font-weight: 700;
 }
 .admin-main {
@@ -1096,7 +1105,7 @@ tbody tr:last-child td {
   font-size: 10px;
 }
 .nav-item.active {
-  color: #071B55;
+  color: var(--brand-navy);
   font-weight: 700;
 }
 .toast {
@@ -1114,7 +1123,7 @@ tbody tr:last-child td {
 }
 .admin-sidebar button:hover,
 .nav-item:hover {
-  background: #EAF4FF;
+  background: var(--brand-wash);
 }
 .button:active {
   transform: translateY(1px);
@@ -1169,12 +1178,9 @@ tbody tr:last-child td {
   .auth-aside {
     padding: 5px;
   }
-  .big-orb {
-    width: 58px;
-    height: 58px;
-    border-radius: 18px;
-    font-size: 34px;
-    margin-bottom: 15px;
+  .auth-brand .brand-logo {
+    width: 60px;
+    height: 60px;
   }
   .auth-aside h2 {
     font-size: 24px;
@@ -1254,7 +1260,7 @@ tbody tr:last-child td {
   gap: 12px;
   padding: 16px 18px;
   margin-bottom: 20px;
-  border: 1px solid #CFE0FF;
+  border: 1px solid var(--brand-line);
   border-radius: var(--radius);
   background: var(--primary-soft);
 }
@@ -1337,7 +1343,7 @@ tbody tr:last-child td {
   height: 38px;
   flex: 0 0 38px;
   border-radius: 11px;
-  color: #071B55;
+  color: var(--brand-navy);
   background: var(--primary-soft);
   font-size: 20px;
 }
@@ -1378,7 +1384,7 @@ tbody tr:last-child td {
 .help-categories a[aria-current="page"] {
   background: var(--primary-soft);
   border-color: var(--primary);
-  color: #071B55;
+  color: var(--brand-navy);
 }
 .help-content {
   background: var(--surface);
@@ -1399,7 +1405,7 @@ tbody tr:last-child td {
   font-weight: 600;
 }
 .help-item summary:focus-visible {
-  outline: 3px solid #071B55;
+  outline: 3px solid var(--brand-navy);
   outline-offset: 2px;
 }
 .help-answer {
@@ -1426,3 +1432,18 @@ tbody tr:last-child td {
 .account-content [hidden] {
   display: none;
 }
+
+/* Shared Campus color roles */
+body {
+  background: radial-gradient(ellipse at top right, var(--brand-pale), transparent 36rem), #f5f9ff;
+}
+.brand:hover, .brand:focus-visible { text-decoration: none; }
+.brand-name { font-weight: 700; color: var(--brand-navy); }
+.auth-brand .brand-logo { filter: none; }
+.button.primary, .feedback-trigger { box-shadow: 0 4px 12px #00185326; }
+.button.primary:hover, .feedback-trigger:hover { background: var(--brand-deep); }
+.feedback-trigger .feedback-icon { color: var(--brand-sky); }
+.feedback-dialog { border-color: var(--brand-line); }
+.feedback-heading h2 { color: var(--brand-navy); }
+.nav-item.active { color: var(--brand-blue); }
+.nav-item.active span { background: var(--brand-wash); border-radius: 9px; padding: 4px 10px; }
