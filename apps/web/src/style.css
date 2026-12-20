@@ -9,7 +9,7 @@
   background: #F7FAFE;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --primary: #0868E8;
+  --primary: #0878F9;
   --primary-soft: #EAF4FF;
   --ink: #071B55;
   --muted: #74758a;
@@ -40,7 +40,7 @@ button {
   cursor: pointer;
 }
 a {
-  color: #0868E8;
+  color: #0878F9;
   text-decoration: none;
 }
 a:hover {
@@ -92,7 +92,7 @@ select:focus-visible {
   font-weight: 800;
 }
 .brand-name { display: grid; gap: 1px; letter-spacing: .035em; line-height: 1; }
-.brand-name small { color: #0868E8; font-size: 8px; letter-spacing: .22em; font-weight: 800; }
+.brand-name small { color: #0878F9; font-size: 8px; letter-spacing: .22em; font-weight: 800; }
 .top-actions {
   display: flex;
   align-items: center;
@@ -217,7 +217,7 @@ select:focus-visible {
   flex: 0 0 9px;
   height: 9px;
   border-radius: 50%;
-  background: #0868E8;
+  background: #0878F9;
   margin-top: 5px;
 }
 .callout.warning {
@@ -417,9 +417,9 @@ select:focus-visible {
   z-index: 19;
   right: max(16px, env(safe-area-inset-right));
   bottom: calc(76px + env(safe-area-inset-bottom));
-  border: 1px solid #0868E8;
+  border: 1px solid #0878F9;
   border-radius: 24px;
-  background: #0868E8;
+  background: #0878F9;
   color: white;
   padding: 11px 16px;
   box-shadow: 0 5px 18px #071B5538;
@@ -494,11 +494,11 @@ select:focus-visible {
   font-size: 13px;
 }
 .button.primary {
-  background: #0868E8;
+  background: #0878F9;
   color: white;
 }
 .button.primary:hover {
-  background: #125ED1;
+  background: #0758D8;
 }
 .button.secondary {
   background: white;
@@ -738,7 +738,7 @@ select:focus-visible {
   width: 17px;
   height: 17px;
   border-radius: 50%;
-  background: #0868E8;
+  background: #0878F9;
   color: white;
   font-size: 11px;
   vertical-align: middle;
@@ -832,7 +832,7 @@ select:focus-visible {
 }
 .empty-icon {
   font-size: 28px;
-  color: #0868E8;
+  color: #0878F9;
 }
 .empty h2 {
   font-size: 18px;
@@ -860,7 +860,7 @@ select:focus-visible {
   font-size: 12px;
 }
 .segmented button.selected {
-  background: #0868E8;
+  background: #0878F9;
   color: white;
 }
 .account-grid {
