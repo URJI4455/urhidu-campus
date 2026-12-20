@@ -14,7 +14,11 @@ function getClient() {
  * The signature stays unchanged so existing worker/outbox callers continue
  * using the same Resend integration and delivery pipeline.
  */
-export async function sendEmail(to: string, subject: string, contentHtml: string) {
+export async function sendEmail(
+  to: string,
+  subject: string,
+  contentHtml: string,
+) {
   const resend = getClient();
   if (!resend) {
     if (process.env.NODE_ENV === "production")
