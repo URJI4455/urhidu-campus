@@ -75,7 +75,7 @@ function openFeedback(context: FeedbackContext) {
     <div class="feedback-heading"><h2 id="feedback-title">Share feedback</h2><button type="button" class="link-button" data-close aria-label="Close feedback">Close</button></div>
     <label>Feedback type<select name="type" required><option value="">Choose a type</option>${feedbackTypes.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}</select></label>
     <label>Message<textarea name="message" maxlength="2000" rows="5" required></textarea><small data-count>0 / 2000</small></label>
-    <fieldset class="rating-field"><legend>How is your experience with URHIDU Campus? <small>Optional</small></legend>
+    <fieldset class="rating-field"><legend>How is your experience with Campus? <small>Optional</small></legend>
       <div class="rating-options">${feedbackRatings.map((emoji, i) => `<label title="${ratingLabels[i]}"><input type="radio" name="rating" value="${i + 1}" aria-label="${ratingLabels[i]}"/><span aria-hidden="true">${emoji}</span></label>`).join("")}</div>
     </fieldset>
     <p class="feedback-error" role="alert" hidden></p>
