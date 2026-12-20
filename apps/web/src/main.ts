@@ -172,7 +172,7 @@ function empty(title: string, body: string) {
   return `<div class="empty"><div class="empty-icon" aria-hidden="true">✦</div><h2>${esc(title)}</h2><p>${esc(body)}</p></div>`;
 }
 function authView() {
-  return `${heading("WELCOME TO URHIDU CAMPUS", "Find it. Share it. Pass it on.", "A student marketplace and Lost & Found for verified Haramaya University students.")}
+  return `${heading("WELCOME TO CAMPUS", "Find it. Share it. Pass it on.", "A student marketplace and Lost & Found for verified Haramaya University students.")}
   <section class="auth-grid"><div class="auth-aside"><span class="big-orb">C</span><h2>One campus community.</h2><p>Discover items, borrow what you need, and help a lost item find its way home.</p><div class="pill-row"><span>Marketplace</span><span>Lost & Found</span><span>Verified students</span></div></div><div class="panel auth-panel"><div class="tabs"><button class="tab active" data-auth-tab="login">Sign in</button><button class="tab" data-auth-tab="register">Create account</button></div><div id="auth-form"></div></div></section>`;
 }
 function renderAuthForm(mode: "login" | "register" = "login") {
