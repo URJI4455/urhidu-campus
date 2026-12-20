@@ -1,6 +1,6 @@
 {
-  "name": "URHIDU Campus",
-  "short_name": "URHIDU Campus",
+  "name": "Campus",
+  "short_name": "Campus",
   "description": "A verified-student marketplace and Lost & Found service.",
   "start_url": "/",
   "display": "standalone",
