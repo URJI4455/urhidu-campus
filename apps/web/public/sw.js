@@ -1,10 +1,10 @@
-const CACHE = "campus-static-v2";
+const CACHE = "campus-static-v3";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     caches
       .open(CACHE)
       .then((cache) =>
-        cache.addAll(["/", "/manifest.webmanifest", "/icon.svg"]),
+        cache.addAll(["/", "/manifest.webmanifest", "/campus-icon-v3.svg"]),
       ),
   ),
 );
