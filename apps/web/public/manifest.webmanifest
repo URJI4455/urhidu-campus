@@ -4,14 +4,20 @@
   "description": "A verified-student marketplace and Lost & Found service.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F5F6FC",
+  "background_color": "#F7FAFE",
   "theme_color": "#071B55",
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "any",
+      "src": "/campus-icon-v3.svg",
+      "sizes": "512x512",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/campus-icon-v3.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ]
 }
