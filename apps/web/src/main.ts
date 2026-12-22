@@ -25,6 +25,10 @@ import {
   verifiedBadge,
 } from "./feed-ui";
 import "./style.css";
+import { landingPage, mountLanding } from "./features/landing/LandingPage";
+import { initializeTheme, syncThemeControls } from "./theme";
+import { landingReport, bindLandingReport } from "./landing-report";
+import { brandLockup } from "./brand";
 
 type Actor = {
   id: string;
@@ -53,6 +57,8 @@ let marketQuery = "";
 let lfQuery = "";
 let searchVersion = 0;
 let appealTargets: any[] = [];
+let unmountLanding: (() => void) | undefined;
+initializeTheme();
 function flash(message: string) {
   alertText = message;
   render();
@@ -118,9 +124,6 @@ function nav() {
   ];
   return `<nav class="bottom-nav" aria-label="Main navigation">${items.map(([id, label, icon]) => `<button class="nav-item ${page === id ? "active" : ""}" data-page="${id}" aria-current="${page === id ? "page" : "false"}"><span aria-hidden="true">${icon}</span><small>${label}</small></button>`).join("")}</nav>`;
 }
-function brandLockup() {
-  return `<img class="brand-logo" src="/campus-mark.png" alt="" /><span class="brand-name"><small>URHIDU</small>Campus</span>`;
-}
 function shell(content: string) {
   root.innerHTML = `${import.meta.env.DEV ? '<div class="dev-banner">Local demo environment — seed records are synthetic and not official HU data.</div>' : ""}<header class="topbar"><a class="brand" href="/?page=home" data-page="home">${brandLockup()}</a><div class="top-actions">${actor ? `${actor.role ? `<button class="text-button" data-page="admin">Admin</button>` : ""}<span class="user-chip">@${esc(actor.username)}</span><button class="text-button" id="signout">Sign out</button>` : `<a href="#signin" data-page="signin">Sign in</a>`}</div></header>
   ${alertText ? `<div role="status" class="toast">${esc(alertText)}</div>` : ""}${actor && actor.verificationStatus !== "verified" && page !== "account" && !actor.role ? `<div class="verification-banner" role="status"><span>${actor.verificationStatus === "pending" ? "Your student verification is awaiting review." : actor.verificationStatus === "info_requested" ? "The verification team requested more information." : actor.verificationStatus === "identity_conflict" ? "Your verification needs an identity review." : "Complete student verification to unlock Campus services."}</span><button class="button secondary" data-page="account" data-section="verification">${actor.verificationStatus === "info_requested" ? "Review request" : actor.verificationStatus === "unverified" ? "Complete verification" : "Check status"}</button></div>` : ""}<main id="main" class="main-content">${content}</main>${actor ? nav() : ""}`;
@@ -181,19 +184,25 @@ function authView() {
 function renderAuthForm(mode: "login" | "register" = "login") {
   const host = root.querySelector<HTMLDivElement>("#auth-form");
   if (!host) return;
+  root.querySelectorAll<HTMLElement>("[data-auth-tab]").forEach(tab =>
+    tab.classList.toggle("active", tab.dataset.authTab === mode),
+  );
   host.innerHTML =
     mode === "login"
       ? `<form id="login-form" class="form-stack"><h2>Welcome back</h2><label>Email or username<input name="identifier" autocomplete="username" required /></label><label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required /></label><div class="button-row"><button class="link-button" type="button" id="forgot-password">Forgot password?</button><button class="link-button" type="button" id="resend-email">Resend verification email</button></div><button class="button primary" type="submit">Sign in</button></form>`
       : `<form id="register-form" class="form-stack"><h2>Create your account</h2><p class="muted"><strong>Two steps:</strong> First confirm your email from the link we send. Then sign in; Campus will open the student verification form so you can submit your HU ID details and photos.</p><label>Email<input name="email" type="email" autocomplete="email" required /></label><label>Username<input name="username" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" required /></label><label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required /><small>Use at least 8 characters.</small></label><button class="button primary" type="submit">Create account</button></form>`;
   bindPasswordVisibility(host);
   root.querySelectorAll<HTMLElement>("[data-auth-tab]").forEach((btn) =>
-    btn.addEventListener("click", () => {
+    btn.onclick = () => {
+      const mode = btn.dataset.authTab as "login" | "register";
+      page = mode === "register" ? "register" : "signin";
+      history.replaceState(null, "", "/?page=" + page);
       root
         .querySelectorAll("[data-auth-tab]")
         .forEach((x) => x.classList.remove("active"));
       btn.classList.add("active");
-      renderAuthForm(btn.getAttribute("data-auth-tab") as any);
-    }),
+      renderAuthForm(mode);
+    },
   );
   host
     .querySelector<HTMLFormElement>("#login-form")
@@ -282,6 +291,10 @@ async function register(form: FormData) {
         password: form.get("password"),
       }),
     });
+    if (!data.devVerificationUrl) {
+      page = "signin";
+      history.replaceState(null, "", "/?page=signin");
+    }
     flash(data.message);
     if (data.devVerificationUrl) {
       history.replaceState(null, "", data.devVerificationUrl);
@@ -640,7 +653,7 @@ async function adminView() {
       );
   } else if (panel === "analytics") {
     const d = await api<any>("/admin/analytics/summary");
-    content = `<p class="muted">${d.days} days · ${esc(d.timezone)}</p><div class="table-wrap"><table><thead><tr><th>Day</th><th>Event</th><th>Count</th><th>Unique students</th></tr></thead><tbody>${d.metrics.map((m: any) => `<tr><td>${esc(m.day)}</td><td>${esc(m.event_name)}</td><td>${m.count}</td><td>${m.unique_actors}</td></tr>`).join("")}</tbody></table></div>`;
+    content = `<p class="muted">${d.days} days · ${esc(d.timezone)}</p><div class="table-wrap"><table><thead><tr><th>Day</th><th>Event</th><th>Count</th><th>Unique students</th></tr></thead><tbody>${d.metrics.map((m: any) => `<tr><td>${esc(m.day)}</td><td>${esc(m.event_name)}</td><td>${m.count}</td><td>${m.unique_actors}</td></tr>`).join("")}</tbody></table></div>${await landingReport()}`;
   } else if (panel === "audit") {
     const d = await api<any>("/admin/audit");
     content = `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Reason</th></tr></thead><tbody>${d.entries.map((e: any) => `<tr><td>${new Date(e.created_at).toLocaleString()}</td><td>${esc(e.actor ?? "System")}</td><td>${esc(e.action)}</td><td>${esc(e.target_type)} ${esc(e.target_id)}</td><td>${esc(e.reason_code ?? "—")}</td></tr>`).join("")}</tbody></table></div>`;
@@ -661,7 +674,7 @@ async function render() {
   loading = true;
   try {
     const params = new URLSearchParams(location.search);
-    page = params.get("page") ?? page;
+    page = params.get("page") ?? "home";
     if (!actor) {
       try {
         await refreshCsrf();
@@ -680,11 +693,23 @@ async function render() {
       }
     }
     if (!actor) {
+      unmountLanding?.();
+      unmountLanding = undefined;
+      if (page === "home") {
+        root.innerHTML = landingPage();
+        syncThemeControls();
+        unmountLanding = mountLanding(root, (url) => {
+          history.pushState(null, "", url);
+          void render();
+        });
+        return;
+      }
       shell(authView());
-      renderAuthForm("login");
-      loading = false;
+      renderAuthForm(page === "register" ? "register" : "login");
       return;
     }
+    unmountLanding?.();
+    unmountLanding = undefined;
     if (page === "signin") page = "home";
     if (
       !actor.role &&
@@ -774,6 +799,7 @@ async function upload(file: File, context: string) {
   return result.media.id as string;
 }
 function bindPage() {
+  bindLandingReport(root);
   bindFeedbackInbox(root, () => void render());
   const restrictionsPanel =
     page === "account"
@@ -1917,7 +1943,7 @@ async function handleMagicLinks() {
         method: "POST",
         body: JSON.stringify({ token: verify }),
       });
-      history.replaceState(null, "", "/");
+      history.replaceState(null, "", "/?page=signin");
       flash("Email verified. Sign in to submit student verification.");
     } catch (e) {
       flash((e as Error).message);

@@ -1,0 +1,103 @@
+/* Shared platform appearance */
+.theme-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.theme-control select {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 7px;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --brand-navy: #dbeaff;
+  --brand-blue: #70b3ff;
+  --brand-deep: #0750bd;
+  --brand-wash: #162b49;
+  --brand-pale: #1b3658;
+  --brand-line: #365779;
+  --brand-gradient: linear-gradient(120deg, #005bf6, #0048bd);
+  --primary: #70b3ff;
+  --primary-soft: #162b49;
+  --ink: #e0ecff;
+  --muted: #afc4df;
+  --line: #30445f;
+  --surface: #101e32;
+  background: #0b1627;
+}
+[data-theme="dark"] body {
+  background: #0b1627;
+}
+[data-theme="dark"] .topbar,
+[data-theme="dark"] .bottom-nav {
+  background: #101e32f5;
+}
+[data-theme="dark"] .feedback-trigger {
+  background: linear-gradient(120deg, #001853, #0750bd);
+}
+[data-theme="dark"] .service-card,
+[data-theme="dark"] .form-stack input,
+[data-theme="dark"] .form-stack textarea,
+[data-theme="dark"] .form-stack select,
+[data-theme="dark"] .toolbar input,
+[data-theme="dark"] .toolbar select,
+[data-theme="dark"] .button.secondary,
+[data-theme="dark"] .chip,
+[data-theme="dark"] .listing-card,
+[data-theme="dark"] .notice,
+[data-theme="dark"] .admin-sidebar,
+[data-theme="dark"] .metric,
+[data-theme="dark"] .empty,
+[data-theme="dark"] .segmented,
+[data-theme="dark"] .button.danger-outline,
+[data-theme="dark"] .poster-card,
+[data-theme="dark"] .search-control button {
+  background: var(--surface);
+  color: var(--ink);
+}
+[data-theme="dark"] .market-card,
+[data-theme="dark"] .lost-card {
+  background: var(--surface);
+}
+[data-theme="dark"] th {
+  background: var(--primary-soft);
+  color: var(--ink);
+}
+[data-theme="dark"] .button.primary,
+[data-theme="dark"] .chip.selected,
+[data-theme="dark"] .segmented button.selected,
+[data-theme="dark"] .lp-step-number {
+  background: #005bf6;
+  color: white;
+}
+.landing-report {
+  margin-top: 28px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.landing-report-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 10px;
+}
+.landing-report-metrics > div {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: grid;
+}
+.landing-report-metrics strong {
+  font-size: 1.6rem;
+}
+.landing-trend-bar {
+  display: inline-block;
+  height: 9px;
+  max-width: 75%;
+  background: var(--primary);
+  border-radius: 9px;
+}

@@ -12,6 +12,7 @@ import { registerMediaRoutes } from "./routes/media.js";
 import { registerMarketplaceRoutes } from "./routes/marketplace.js";
 import { registerLostFoundRoutes } from "./routes/lost-found.js";
 import { registerFeedbackRoutes } from "./routes/feedback.js";
+import { registerLandingRoutes } from "./routes/landing.js";
 import { registerAdminRoutes } from "./routes/admin.js";
 import { registerNotificationRoutes } from "./routes/notifications.js";
 import { registerProfileRoutes } from "./routes/profile.js";
@@ -79,6 +80,7 @@ export async function buildApp() {
   registerLostFoundRoutes(app);
   registerAdminRoutes(app);
   registerFeedbackRoutes(app);
+  registerLandingRoutes(app);
   registerNotificationRoutes(app);
   registerProfileRoutes(app);
   app.setNotFoundHandler((req, reply) =>

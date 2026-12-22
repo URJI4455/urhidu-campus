@@ -49,7 +49,7 @@ test("student can sign in and reach Marketplace", async ({ page }) => {
       return json({ campuses: [{ id: "campus-main", name: "Main" }] });
     return json({});
   });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto("/?page=signin", { waitUntil: "domcontentloaded" });
   await page.getByLabel("Email or username").fill("student@example.test");
   await page.getByLabel("Password", { exact: true }).fill("ValidPass123");
   await page
@@ -83,8 +83,7 @@ test("registration form separates email and student verification steps", async (
       body: '{"error":{"message":"Not signed in"}}',
     });
   });
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: "Create account" }).click();
+  await page.goto("/?page=register", { waitUntil: "domcontentloaded" });
   await expect(page.getByLabel("Email")).toBeVisible();
   await expect(page.getByText(/Two steps:.*confirm your email/i)).toBeVisible();
 });
@@ -154,7 +153,7 @@ test("unverified student is taken to the Phase 2 verification form after sign-in
     return json({});
   });
 
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.goto("/?page=signin", { waitUntil: "domcontentloaded" });
   await page.getByLabel("Email or username").fill("student@example.test");
   await page.getByLabel("Password", { exact: true }).fill("ValidPass123");
   await page

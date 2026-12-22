@@ -8,7 +8,7 @@ test("sign-in uses the header Campus lockup", async ({ page }) => {
       body: '{"error":{"message":"Sign in"}}',
     }),
   );
-  await page.goto("/");
+  await page.goto("/?page=signin");
   await expect(page.locator(".auth-brand")).toBeVisible();
   const header = page.locator(".brand");
   const signIn = page.locator(".auth-brand");

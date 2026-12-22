@@ -1,5 +1,6 @@
 import { installationSectionAvailable } from "./installation";
 import { avatar, verifiedBadge } from "./feed-ui";
+import { themeControl, syncThemeControls } from "./theme";
 
 type Entry = {
   id: string;
@@ -58,6 +59,7 @@ const groups: { title: string; entries: Entry[] }[] = [
   {
     title: "Preferences",
     entries: [
+      { id: "theme", title: "Appearance", icon: "◐", description: "Choose the platform theme", kind: "section" },
       {
         id: "notifications",
         title: "Notifications",
@@ -149,6 +151,10 @@ export function organizeAccountNavigation(
     restrictions,
     installation: install,
   };
+  const appearance = document.createElement("section");
+  appearance.className = "panel account-panel";
+  appearance.innerHTML = "<h2>Appearance</h2><p>Choose the theme for Campus on this browser.</p>" + themeControl();
+  destinations.theme = appearance;
   if (identity && panels[0]) {
     const title = panels[0].querySelector("h2");
     const image = panels[0].querySelector<HTMLImageElement>(".profile-avatar");
@@ -224,6 +230,7 @@ export function organizeAccountNavigation(
       );
   }
   grid.replaceWith(container);
+  syncThemeControls();
   if (restrictions && !container.contains(restrictions)) restrictions.remove();
   if (install && !container.contains(install)) install.remove();
 }
