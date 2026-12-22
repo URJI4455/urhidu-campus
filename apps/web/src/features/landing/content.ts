@@ -11,7 +11,7 @@ export const categories = [
     "Textbooks, calculators, notebooks and stationery",
     "books",
   ],
-  ["Home & Dorm", "Tables, chairs, bedding and storage items", "home"],
+  ["Home & Dorm", "Tables, chairs, desk lamp and storage items", "home"],
   ["Everyday Products", "Other useful items for campus life", "everyday"],
 ] as const;
 export const faqs = [
