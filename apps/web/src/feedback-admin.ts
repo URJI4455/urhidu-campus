@@ -1,6 +1,7 @@
 import { api } from "./api";
 import { feedbackRatings, feedbackTypes } from "./feedback-ui";
 import { escapeHtml as esc } from "./ui-utils";
+import { runAction, notifyError, notify } from "./shared/ux";
 
 const services = [
   "home",
@@ -113,21 +114,17 @@ export function bindFeedbackInbox(scope: ParentNode, refresh: () => void) {
     ?.addEventListener("click", async (event) => {
       const button = event.currentTarget as HTMLButtonElement;
       if (button.disabled) return;
-      button.disabled = true;
       try {
-        await api(`/admin/feedback/${encodeURIComponent(selected)}`, {
-          method: "PATCH",
-          body: JSON.stringify({ status: "reviewed" }),
-        });
+        await runAction(button, { label: "Marking reviewed..." }, () =>
+          api(`/admin/feedback/${encodeURIComponent(selected)}`, {
+            method: "PATCH",
+            body: JSON.stringify({ status: "reviewed" }),
+          }),
+        );
+        notify("Feedback marked reviewed.");
         refresh();
       } catch (error) {
-        const message = document.createElement("p");
-        message.setAttribute("role", "alert");
-        message.textContent =
-          error instanceof Error ? error.message : "Could not update feedback.";
-        button.after(message);
-      } finally {
-        button.disabled = false;
+        notifyError(error);
       }
     });
 }

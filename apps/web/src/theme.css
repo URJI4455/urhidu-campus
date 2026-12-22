@@ -28,6 +28,8 @@
   --muted: #afc4df;
   --line: #30445f;
   --surface: #101e32;
+  --danger: #ff9da5;
+  --success: #61d6a3;
   background: #0b1627;
 }
 [data-theme="dark"] body {

@@ -29,6 +29,18 @@ import { landingPage, mountLanding } from "./features/landing/LandingPage";
 import { initializeTheme, syncThemeControls } from "./theme";
 import { landingReport, bindLandingReport } from "./landing-report";
 import { brandLockup } from "./brand";
+import {
+  notify,
+  notifyError,
+  requestText as askInApp,
+  alertDialog as showInApp,
+  confirmDialog,
+  wrapAction,
+  prepareForms,
+  setLoadingLabel,
+  showLoadingMessage,
+  mapError,
+} from "./shared/ux";
 
 type Actor = {
   id: string;
@@ -45,7 +57,6 @@ let page = "home";
 let loading = false;
 let renderPending = false;
 let currentReportType: string | undefined;
-let alertText = "";
 let marketType = "";
 let marketCategory = "";
 let lfType = "";
@@ -59,55 +70,6 @@ let searchVersion = 0;
 let appealTargets: any[] = [];
 let unmountLanding: (() => void) | undefined;
 initializeTheme();
-function flash(message: string) {
-  alertText = message;
-  render();
-  window.setTimeout(() => {
-    alertText = "";
-    render();
-  }, 5000);
-}
-function askInApp(
-  title: string,
-  label: string,
-  multiline = false,
-): Promise<string | null> {
-  return new Promise((resolve) => {
-    const dialog = document.createElement("dialog");
-    dialog.className = "app-dialog";
-    dialog.innerHTML = `<form method="dialog" class="form-stack"><h2>${esc(title)}</h2><label>${esc(label)}${multiline ? '<textarea name="value" maxlength="2000" required></textarea>' : '<input name="value" maxlength="200" required />'}</label><div class="button-row"><button type="button" class="button secondary" data-cancel>Cancel</button><button class="button primary" value="confirm">Continue</button></div></form>`;
-    const form = dialog.querySelector("form")!;
-    dialog.querySelector("[data-cancel]")!.addEventListener("click", () => {
-      dialog.close();
-    });
-    dialog.addEventListener(
-      "close",
-      () => {
-        resolve(
-          dialog.returnValue === "confirm"
-            ? (new FormData(form).get("value") as string).trim()
-            : null,
-        );
-        dialog.remove();
-      },
-      { once: true },
-    );
-    dialog.addEventListener("submit", (e) => {
-      if ((e as SubmitEvent).submitter?.getAttribute("value") !== "confirm")
-        dialog.returnValue = "cancel";
-    });
-    document.body.append(dialog);
-    dialog.showModal();
-  });
-}
-function showInApp(title: string, message: string) {
-  const dialog = document.createElement("dialog");
-  dialog.className = "app-dialog";
-  dialog.innerHTML = `<form method="dialog" class="form-stack"><h2>${esc(title)}</h2><p>${esc(message).replaceAll("\n", "<br>")}</p><button class="button primary">Close</button></form>`;
-  dialog.addEventListener("close", () => dialog.remove(), { once: true });
-  document.body.append(dialog);
-  dialog.showModal();
-}
 function setPage(value: string) {
   searchVersion++;
   page = value;
@@ -126,7 +88,7 @@ function nav() {
 }
 function shell(content: string) {
   root.innerHTML = `${import.meta.env.DEV ? '<div class="dev-banner">Local demo environment — seed records are synthetic and not official HU data.</div>' : ""}<header class="topbar"><a class="brand" href="/?page=home" data-page="home">${brandLockup()}</a><div class="top-actions">${actor ? `${actor.role ? `<button class="text-button" data-page="admin">Admin</button>` : ""}<span class="user-chip">@${esc(actor.username)}</span><button class="text-button" id="signout">Sign out</button>` : `<a href="#signin" data-page="signin">Sign in</a>`}</div></header>
-  ${alertText ? `<div role="status" class="toast">${esc(alertText)}</div>` : ""}${actor && actor.verificationStatus !== "verified" && page !== "account" && !actor.role ? `<div class="verification-banner" role="status"><span>${actor.verificationStatus === "pending" ? "Your student verification is awaiting review." : actor.verificationStatus === "info_requested" ? "The verification team requested more information." : actor.verificationStatus === "identity_conflict" ? "Your verification needs an identity review." : "Complete student verification to unlock Campus services."}</span><button class="button secondary" data-page="account" data-section="verification">${actor.verificationStatus === "info_requested" ? "Review request" : actor.verificationStatus === "unverified" ? "Complete verification" : "Check status"}</button></div>` : ""}<main id="main" class="main-content">${content}</main>${actor ? nav() : ""}`;
+  ${actor && actor.verificationStatus !== "verified" && page !== "account" && !actor.role ? `<div class="verification-banner" role="status"><span>${actor.verificationStatus === "pending" ? "Your student verification is awaiting review." : actor.verificationStatus === "info_requested" ? "The verification team requested more information." : actor.verificationStatus === "identity_conflict" ? "Your verification needs an identity review." : "Complete student verification to unlock Campus services."}</span><button class="button secondary" data-page="account" data-section="verification">${actor.verificationStatus === "info_requested" ? "Review request" : actor.verificationStatus === "unverified" ? "Complete verification" : "Check status"}</button></div>` : ""}<main id="main" class="main-content">${content}</main>${actor ? nav() : ""}`;
   const installSlot = installationSlot(page, Boolean(actor));
   if (installSlot) {
     const main = root.querySelector("#main")!;
@@ -153,11 +115,13 @@ function shell(content: string) {
       } else if (p) setPage(p);
     }),
   );
-  root
-    .querySelector("#signout")
-    ?.addEventListener("click", () => void logout());
+  root.querySelector("#signout")?.addEventListener(
+    "click",
+    wrapAction(() => logout()),
+  );
   bindImageFallbacks(root);
   bindPasswordVisibility(root);
+  prepareForms(root);
   const context =
     actor && feedbackIntegrationReady
       ? feedbackContext(
@@ -184,145 +148,143 @@ function authView() {
 function renderAuthForm(mode: "login" | "register" = "login") {
   const host = root.querySelector<HTMLDivElement>("#auth-form");
   if (!host) return;
-  root.querySelectorAll<HTMLElement>("[data-auth-tab]").forEach(tab =>
-    tab.classList.toggle("active", tab.dataset.authTab === mode),
-  );
+  root
+    .querySelectorAll<HTMLElement>("[data-auth-tab]")
+    .forEach((tab) =>
+      tab.classList.toggle("active", tab.dataset.authTab === mode),
+    );
   host.innerHTML =
     mode === "login"
       ? `<form id="login-form" class="form-stack"><h2>Welcome back</h2><label>Email or username<input name="identifier" autocomplete="username" required /></label><label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required /></label><div class="button-row"><button class="link-button" type="button" id="forgot-password">Forgot password?</button><button class="link-button" type="button" id="resend-email">Resend verification email</button></div><button class="button primary" type="submit">Sign in</button></form>`
       : `<form id="register-form" class="form-stack"><h2>Create your account</h2><p class="muted"><strong>Two steps:</strong> First confirm your email from the link we send. Then sign in; Campus will open the student verification form so you can submit your HU ID details and photos.</p><label>Email<input name="email" type="email" autocomplete="email" required /></label><label>Username<input name="username" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" required /></label><label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required /><small>Use at least 8 characters.</small></label><button class="button primary" type="submit">Create account</button></form>`;
   bindPasswordVisibility(host);
-  root.querySelectorAll<HTMLElement>("[data-auth-tab]").forEach((btn) =>
-    btn.onclick = () => {
-      const mode = btn.dataset.authTab as "login" | "register";
-      page = mode === "register" ? "register" : "signin";
-      history.replaceState(null, "", "/?page=" + page);
-      root
-        .querySelectorAll("[data-auth-tab]")
-        .forEach((x) => x.classList.remove("active"));
-      btn.classList.add("active");
-      renderAuthForm(mode);
-    },
+  prepareForms(host);
+  root.querySelectorAll<HTMLElement>("[data-auth-tab]").forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        const mode = btn.dataset.authTab as "login" | "register";
+        page = mode === "register" ? "register" : "signin";
+        history.replaceState(null, "", "/?page=" + page);
+        root
+          .querySelectorAll("[data-auth-tab]")
+          .forEach((x) => x.classList.remove("active"));
+        btn.classList.add("active");
+        renderAuthForm(mode);
+      }),
   );
-  host
-    .querySelector<HTMLFormElement>("#login-form")
-    ?.addEventListener("submit", (e) => {
+  host.querySelector<HTMLFormElement>("#login-form")?.addEventListener(
+    "submit",
+    wrapAction((e) => {
       e.preventDefault();
-      void login(new FormData(e.currentTarget as HTMLFormElement));
-    });
-  host
-    .querySelector<HTMLFormElement>("#register-form")
-    ?.addEventListener("submit", (e) => {
+      return login(new FormData(e.currentTarget as HTMLFormElement));
+    }),
+  );
+  host.querySelector<HTMLFormElement>("#register-form")?.addEventListener(
+    "submit",
+    wrapAction((e) => {
       e.preventDefault();
-      void register(new FormData(e.currentTarget as HTMLFormElement));
-    });
-  host.querySelector("#resend-email")?.addEventListener("click", () => {
-    const email =
-      host.querySelector<HTMLInputElement>('[name="identifier"]')?.value ?? "";
-    void api<any>("/auth/email/resend", {
-      method: "POST",
-      body: JSON.stringify({ email }),
-    })
-      .then((d) => {
-        flash(d.message);
+      return register(new FormData(e.currentTarget as HTMLFormElement));
+    }),
+  );
+  host.querySelector("#resend-email")?.addEventListener(
+    "click",
+    wrapAction(() => {
+      const email =
+        host.querySelector<HTMLInputElement>('[name="identifier"]')?.value ??
+        "";
+      return api<any>("/auth/email/resend", {
+        method: "POST",
+        body: JSON.stringify({ email }),
+      }).then((d) => {
+        notify(d.message, "info");
         if (d.devVerificationUrl) {
           history.replaceState(null, "", d.devVerificationUrl);
           void handleMagicLinks();
         }
-      })
-      .catch((e) => flash(e.message));
-  });
+      });
+    }),
+  );
   host.querySelector("#forgot-password")?.addEventListener("click", () => {
     host.innerHTML = `<form id="reset-request" class="form-stack"><h2>Reset password</h2><p class="muted">Enter the account email or username. If it exists, we’ll send a reset link.</p><label>Email or username<input name="identifier" required /></label><button class="button primary">Send reset link</button><button class="link-button" type="button" id="back-login">Back to sign in</button></form>`;
-    host
-      .querySelector<HTMLFormElement>("#reset-request")
-      ?.addEventListener("submit", (e) => {
+    host.querySelector<HTMLFormElement>("#reset-request")?.addEventListener(
+      "submit",
+      wrapAction((e) => {
         e.preventDefault();
-        void requestReset(new FormData(e.currentTarget as HTMLFormElement));
-      });
+        return requestReset(new FormData(e.currentTarget as HTMLFormElement));
+      }),
+    );
+    prepareForms(host);
     host
       .querySelector("#back-login")
       ?.addEventListener("click", () => renderAuthForm("login"));
   });
 }
 async function login(form: FormData) {
-  try {
-    const data = await api<any>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({
-        identifier: form.get("identifier"),
-        password: form.get("password"),
-      }),
-    });
-    actor = {
-      ...data.actor,
-      mfaEnabled: !data.mfaSetupRequired,
-      mfaVerified: !data.mfaRequired && !data.mfaSetupRequired,
-    };
-    setCsrf(data.csrfToken);
-    if (data.mfaSetupRequired) {
-      setPage("mfa-setup");
-      return;
-    }
-    if (data.mfaRequired) {
-      setPage("mfa");
-      return;
-    }
-    if (data.actor.verificationStatus !== "verified") {
-      page = "account";
-      history.replaceState(null, "", "/?page=account&section=verification");
-      alertText =
-        "Email confirmed. Step 2 is student verification: complete the form below to unlock student services.";
-      await render();
-      return;
-    }
-    setPage("home");
-  } catch (e) {
-    flash((e as Error).message);
+  const data = await api<any>("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({
+      identifier: form.get("identifier"),
+      password: form.get("password"),
+    }),
+  });
+  actor = {
+    ...data.actor,
+    mfaEnabled: !data.mfaSetupRequired,
+    mfaVerified: !data.mfaRequired && !data.mfaSetupRequired,
+  };
+  setCsrf(data.csrfToken);
+  if (data.mfaSetupRequired) {
+    setPage("mfa-setup");
+    return;
   }
+  if (data.mfaRequired) {
+    setPage("mfa");
+    return;
+  }
+  if (data.actor.verificationStatus !== "verified") {
+    page = "account";
+    history.replaceState(null, "", "/?page=account&section=verification");
+    notify(
+      "Email confirmed. Complete student verification to unlock student services.",
+      "info",
+    );
+    await render();
+    return;
+  }
+  setPage("home");
 }
 async function register(form: FormData) {
-  try {
-    const data = await api<any>("/auth/register", {
-      method: "POST",
-      body: JSON.stringify({
-        email: form.get("email"),
-        username: form.get("username"),
-        password: form.get("password"),
-      }),
-    });
-    if (!data.devVerificationUrl) {
-      page = "signin";
-      history.replaceState(null, "", "/?page=signin");
-    }
-    flash(data.message);
-    if (data.devVerificationUrl) {
-      history.replaceState(null, "", data.devVerificationUrl);
-      await handleMagicLinks();
-    } else renderAuthForm("login");
-  } catch (e) {
-    flash((e as Error).message);
+  const data = await api<any>("/auth/register", {
+    method: "POST",
+    body: JSON.stringify({
+      email: form.get("email"),
+      username: form.get("username"),
+      password: form.get("password"),
+    }),
+  });
+  if (!data.devVerificationUrl) {
+    page = "signin";
+    history.replaceState(null, "", "/?page=signin");
   }
+  notify(data.message, "info");
+  if (data.devVerificationUrl) {
+    history.replaceState(null, "", data.devVerificationUrl);
+    await handleMagicLinks();
+  } else renderAuthForm("login");
 }
 async function requestReset(form: FormData) {
-  try {
-    const data = await api<any>("/auth/password/reset/request", {
-      method: "POST",
-      body: JSON.stringify({ identifier: form.get("identifier") }),
-    });
-    flash(data.message);
-    if (data.devResetUrl) {
-      history.replaceState(null, "", data.devResetUrl);
-      await handleMagicLinks();
-    }
-  } catch (e) {
-    flash((e as Error).message);
+  const data = await api<any>("/auth/password/reset/request", {
+    method: "POST",
+    body: JSON.stringify({ identifier: form.get("identifier") }),
+  });
+  notify(data.message, "info");
+  if (data.devResetUrl) {
+    history.replaceState(null, "", data.devResetUrl);
+    await handleMagicLinks();
   }
 }
 async function logout() {
-  try {
-    await api("/auth/logout", { method: "POST" });
-  } catch {}
+  await api("/auth/logout", { method: "POST" });
   actor = null;
   setCsrf("");
   setPage("signin");
@@ -672,6 +634,13 @@ async function render() {
     return;
   }
   loading = true;
+  const stopLoading = showLoadingMessage("Loading Campus...", [
+    { after: 3000, message: "Connecting to Campus..." },
+    {
+      after: 8000,
+      message: "This is taking longer than usual. Please wait...",
+    },
+  ]);
   try {
     const params = new URLSearchParams(location.search);
     page = params.get("page") ?? "home";
@@ -779,10 +748,11 @@ async function render() {
       bindPage();
     } catch (e) {
       shell(
-        `${heading("SOMETHING WENT WRONG", "We could not load this page", (e as Error).message)}<button class="button secondary" data-page="home">Go home</button>`,
+        `${heading("SOMETHING WENT WRONG", "We could not load this page", mapError(e).message)}<button class="button secondary" data-page="home">Go home</button>`,
       );
     }
   } finally {
+    stopLoading();
     loading = false;
     if (renderPending) {
       renderPending = false;
@@ -911,26 +881,26 @@ function bindPage() {
   bindCardNavigation(root);
   bindGallery();
   bindContactButtons();
-  root
-    .querySelectorAll<HTMLElement>("[data-report]")
-    .forEach((x) =>
-      x.addEventListener("click", () => void reportContent(x.dataset.report!)),
-    );
-  root
-    .querySelector<HTMLFormElement>("#listing-form")
-    ?.addEventListener("submit", (e) => {
+  root.querySelectorAll<HTMLElement>("[data-report]").forEach((x) =>
+    x.addEventListener(
+      "click",
+      wrapAction(() => reportContent(x.dataset.report!)),
+    ),
+  );
+  root.querySelector<HTMLFormElement>("#listing-form")?.addEventListener(
+    "submit",
+    wrapAction((e) => {
       e.preventDefault();
-      void submitPublication(
-        e.currentTarget as HTMLFormElement,
-        publishListing,
-      );
-    });
-  root
-    .querySelector<HTMLFormElement>("#report-form")
-    ?.addEventListener("submit", (e) => {
+      return publishListing(e.currentTarget as HTMLFormElement);
+    }),
+  );
+  root.querySelector<HTMLFormElement>("#report-form")?.addEventListener(
+    "submit",
+    wrapAction((e) => {
       e.preventDefault();
-      void submitPublication(e.currentTarget as HTMLFormElement, publishReport);
-    });
+      return publishReport(e.currentTarget as HTMLFormElement);
+    }),
+  );
   for (const form of root.querySelectorAll<HTMLTextAreaElement>(
     'textarea[name="description"]',
   ))
@@ -964,34 +934,30 @@ function bindPage() {
           : "One photo is optional.";
     });
   if (root.querySelector("#verification-form")) void loadCatalogs();
-  root
-    .querySelector<HTMLFormElement>("#profile-form")
-    ?.addEventListener("submit", (e) => {
+  root.querySelector<HTMLFormElement>("#profile-form")?.addEventListener(
+    "submit",
+    wrapAction((e) => {
       e.preventDefault();
       const f = e.currentTarget as HTMLFormElement;
-      void (async () => {
-        try {
-          const avatar = f.querySelector<HTMLInputElement>(
-            'input[name="avatar"]',
-          )?.files?.[0];
-          const avatarMediaId = avatar
-            ? await upload(avatar, "profile_avatar")
-            : undefined;
-          await api("/me/profile", {
-            method: "PATCH",
-            body: JSON.stringify({
-              username: new FormData(f).get("username"),
-              bio: new FormData(f).get("bio"),
-              ...(avatarMediaId ? { avatarMediaId } : {}),
-            }),
-          });
-          flash("Profile updated.");
-          await render();
-        } catch (err) {
-          flash((err as Error).message);
-        }
+      return (async () => {
+        const avatar = f.querySelector<HTMLInputElement>('input[name="avatar"]')
+          ?.files?.[0];
+        const avatarMediaId = avatar
+          ? await upload(avatar, "profile_avatar")
+          : undefined;
+        await api("/me/profile", {
+          method: "PATCH",
+          body: JSON.stringify({
+            username: new FormData(f).get("username"),
+            bio: new FormData(f).get("bio"),
+            ...(avatarMediaId ? { avatarMediaId } : {}),
+          }),
+        });
+        notify("Profile updated.");
+        await render();
       })();
-    });
+    }),
+  );
   root.querySelectorAll<HTMLElement>("[data-appeal-target]").forEach((x) =>
     x.addEventListener("click", () => {
       const form = root.querySelector<HTMLFormElement>("#student-appeal-form");
@@ -1004,110 +970,118 @@ function bindPage() {
       form.scrollIntoView({ behavior: "smooth", block: "center" });
     }),
   );
-  root
-    .querySelector<HTMLFormElement>("#student-appeal-form")
-    ?.addEventListener("submit", (e) => {
+  root.querySelector<HTMLFormElement>("#student-appeal-form")?.addEventListener(
+    "submit",
+    wrapAction((e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget as HTMLFormElement);
-      void api("/me/appeals", {
+      return api("/me/appeals", {
         method: "POST",
         body: JSON.stringify({
           targetType: f.get("targetType"),
           targetId: f.get("targetId"),
           message: f.get("message"),
         }),
-      })
-        .then(() => {
-          flash("Appeal submitted for Founder review.");
-          void render();
-        })
-        .catch((err) => flash(err.message));
-    });
+      }).then(() => {
+        notify("Appeal submitted for Founder review.");
+        void render();
+      });
+    }),
+  );
   root
     .querySelector<HTMLFormElement>("#notification-preferences")
-    ?.addEventListener("submit", (e) => {
+    ?.addEventListener(
+      "submit",
+      wrapAction((e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget as HTMLFormElement);
+        return api("/me/notification-preferences", {
+          method: "PATCH",
+          body: JSON.stringify({
+            emailLfMatches: f.has("emailLfMatches"),
+            emailExpirations: f.has("emailExpirations"),
+          }),
+        }).then(() => notify("Notification settings saved."));
+      }),
+    );
+  root.querySelector<HTMLFormElement>("#change-password")?.addEventListener(
+    "submit",
+    wrapAction((e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget as HTMLFormElement);
-      void api("/me/notification-preferences", {
-        method: "PATCH",
-        body: JSON.stringify({
-          emailLfMatches: f.has("emailLfMatches"),
-          emailExpirations: f.has("emailExpirations"),
-        }),
-      })
-        .then(() => flash("Notification settings saved."))
-        .catch((err) => flash(err.message));
-    });
-  root
-    .querySelector<HTMLFormElement>("#change-password")
-    ?.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const f = new FormData(e.currentTarget as HTMLFormElement);
-      void api("/auth/password/change", {
+      return api("/auth/password/change", {
         method: "POST",
         body: JSON.stringify({
           currentPassword: f.get("currentPassword"),
           password: f.get("password"),
         }),
-      })
-        .then(() => {
-          actor = null;
-          setCsrf("");
-          setPage("signin");
-          flash("Password changed. Sign in again.");
-        })
-        .catch((err) => flash(err.message));
-    });
+      }).then(() => {
+        actor = null;
+        setCsrf("");
+        setPage("signin");
+        notify("Password changed. Sign in again.");
+      });
+    }),
+  );
   root.querySelector("#revoke-other-sessions")?.addEventListener(
     "click",
-    () =>
-      void api("/me/sessions/revoke-others", { method: "POST", body: "{}" })
-        .then(() => {
-          flash("Other devices signed out.");
+    wrapAction(() =>
+      api("/me/sessions/revoke-others", { method: "POST", body: "{}" }).then(
+        () => {
+          notify("Other devices signed out.");
           void render();
-        })
-        .catch((err) => flash(err.message)),
+        },
+      ),
+    ),
   );
   root.querySelectorAll<HTMLElement>("[data-revoke-session]").forEach((x) =>
     x.addEventListener(
       "click",
-      () =>
-        void api(`/me/sessions/${x.dataset.revokeSession}`, {
+      wrapAction(() =>
+        api(`/me/sessions/${x.dataset.revokeSession}`, {
           method: "DELETE",
-        })
-          .then(() => {
-            flash("Session signed out.");
-            void render();
-          })
-          .catch((err) => flash(err.message)),
+        }).then(() => {
+          notify("Session signed out.");
+          void render();
+        }),
+      ),
     ),
   );
-  root
-    .querySelector<HTMLFormElement>("#verification-form")
-    ?.addEventListener("submit", (e) => {
+  root.querySelector<HTMLFormElement>("#verification-form")?.addEventListener(
+    "submit",
+    wrapAction((e) => {
       e.preventDefault();
-      void submitVerification(e.currentTarget as HTMLFormElement);
-    });
-  root
-    .querySelector<HTMLFormElement>("#delete-account-form")
-    ?.addEventListener("submit", (e) => {
+      return submitVerification(e.currentTarget as HTMLFormElement);
+    }),
+  );
+  root.querySelector<HTMLFormElement>("#delete-account-form")?.addEventListener(
+    "submit",
+    wrapAction((e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget as HTMLFormElement);
-      void api("/me/account", {
-        method: "DELETE",
-        body: JSON.stringify({
-          password: f.get("password"),
-          confirm: f.get("confirm"),
-        }),
-      })
-        .then(() => {
-          actor = null;
-          setCsrf("");
-          setPage("signin");
-          flash("Account deleted.");
-        })
-        .catch((err) => flash(err.message));
-    });
+      return (async () => {
+        if (
+          !(await confirmDialog(
+            "Delete account",
+            "Permanently delete your Campus account?",
+            true,
+          ))
+        )
+          return;
+        await api("/me/account", {
+          method: "DELETE",
+          body: JSON.stringify({
+            password: f.get("password"),
+            confirm: f.get("confirm"),
+          }),
+        });
+        actor = null;
+        setCsrf("");
+        setPage("signin");
+        notify("Account deleted.");
+      })();
+    }),
+  );
   root.querySelectorAll<HTMLElement>('[data-page="admin"]');
   root.querySelectorAll<HTMLElement>("[data-admin-panel]").forEach((x) =>
     x.addEventListener("click", () => {
@@ -1120,48 +1094,55 @@ function bindPage() {
       "#create-university,#create-campus,#create-unit,#create-category",
     )
     .forEach((form) =>
-      form.addEventListener("submit", (e) => {
-        e.preventDefault();
-        const f = new FormData(form);
-        const [route, body] =
-          form.id === "create-university"
-            ? [
-                "/admin/universities",
-                { name: f.get("name"), code: f.get("code") },
-              ]
-            : form.id === "create-campus"
+      form.addEventListener(
+        "submit",
+        wrapAction((e) => {
+          e.preventDefault();
+          const f = new FormData(form);
+          const [route, body] =
+            form.id === "create-university"
               ? [
-                  "/admin/campuses",
-                  { universityId: f.get("universityId"), name: f.get("name") },
+                  "/admin/universities",
+                  { name: f.get("name"), code: f.get("code") },
                 ]
-              : form.id === "create-unit"
+              : form.id === "create-campus"
                 ? [
-                    "/admin/academic-units",
+                    "/admin/campuses",
                     {
                       universityId: f.get("universityId"),
-                      campusId: f.get("campusId"),
                       name: f.get("name"),
-                      classification: f.get("classification"),
                     },
                   ]
-                : [
-                    "/admin/categories",
-                    { module: f.get("module"), name: f.get("name") },
-                  ];
-        void api(route, { method: "POST", body: JSON.stringify(body) })
-          .then(() => {
-            flash("Reference record added.");
+                : form.id === "create-unit"
+                  ? [
+                      "/admin/academic-units",
+                      {
+                        universityId: f.get("universityId"),
+                        campusId: f.get("campusId"),
+                        name: f.get("name"),
+                        classification: f.get("classification"),
+                      },
+                    ]
+                  : [
+                      "/admin/categories",
+                      { module: f.get("module"), name: f.get("name") },
+                    ];
+          return api(route, {
+            method: "POST",
+            body: JSON.stringify(body),
+          }).then(() => {
+            notify("Reference record added.");
             void render();
-          })
-          .catch((err) => flash(err.message));
-      }),
+          });
+        }),
+      ),
     );
-  root
-    .querySelector<HTMLFormElement>("#restriction-form")
-    ?.addEventListener("submit", (e) => {
+  root.querySelector<HTMLFormElement>("#restriction-form")?.addEventListener(
+    "submit",
+    wrapAction((e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget as HTMLFormElement);
-      void api("/admin/restrictions", {
+      return api("/admin/restrictions", {
         method: "POST",
         body: JSON.stringify({
           userId: f.get("userId"),
@@ -1170,198 +1151,217 @@ function bindPage() {
           reasonText: f.get("reasonText"),
           expiresAt: f.get("expiresAt") || null,
         }),
-      })
-        .then(() => {
-          flash("Restriction applied.");
-          void render();
-        })
-        .catch((err) => flash(err.message));
-    });
+      }).then(() => {
+        notify("Restriction applied.");
+        void render();
+      });
+    }),
+  );
   root.querySelectorAll<HTMLElement>("[data-lift-restriction]").forEach((x) =>
-    x.addEventListener("click", async () => {
-      const reasonCode = await askInApp("Lift restriction", "Reason code:");
-      if (!reasonCode) return;
-      void api(`/admin/restrictions/${x.dataset.liftRestriction}/lift`, {
-        method: "POST",
-        body: JSON.stringify({ reasonCode }),
-      })
-        .then(() => {
-          flash("Restriction lifted.");
-          void render();
-        })
-        .catch((err) => flash(err.message));
-    }),
-  );
-  root
-    .querySelector<HTMLFormElement>("#platform-settings-form")
-    ?.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const f = new FormData(e.currentTarget as HTMLFormElement);
-      void api("/admin/platform-settings", {
-        method: "PATCH",
-        body: JSON.stringify({
-          usernameCooldownDays: Number(f.get("usernameCooldownDays")),
-        }),
-      })
-        .then(() => {
-          flash("Platform settings saved.");
-          void render();
-        })
-        .catch((err) => flash(err.message));
-    });
-  root.querySelectorAll<HTMLElement>("[data-hold-review]").forEach((x) =>
-    x.addEventListener("click", async () => {
-      const reasonCode = await askInApp(
-        "Review identity hold",
-        "Review reason code:",
-      );
-      if (!reasonCode) return;
-      void api(`/admin/identity-holds/${x.dataset.holdReview}/review`, {
-        method: "POST",
-        body: JSON.stringify({ outcome: x.dataset.outcome, reasonCode }),
-      })
-        .then(() => {
-          flash("Hold review recorded.");
-          void render();
-        })
-        .catch((err) => flash(err.message));
-    }),
-  );
-  root.querySelectorAll<HTMLElement>("[data-identity-conflict]").forEach((x) =>
-    x.addEventListener("click", async () => {
-      const note = await askInApp(
-        "Resolve identity conflict",
-        "Explain the evidence and decision:",
-        true,
-      );
-      if (!note) return;
-      void api(
-        `/admin/identity-conflicts/${x.dataset.identityConflict}/decision`,
-        {
-          method: "POST",
-          body: JSON.stringify({ decision: x.dataset.decision, note }),
-        },
-      )
-        .then(() => {
-          flash("Identity conflict decision recorded.");
-          void render();
-        })
-        .catch((err) => flash(err.message));
-    }),
-  );
-  root.querySelectorAll<HTMLElement>("[data-reference-kind]").forEach((x) =>
-    x.addEventListener("click", () => {
-      void api(
-        `/admin/reference/${x.dataset.referenceKind}/${x.dataset.referenceId}/status`,
-        {
-          method: "PATCH",
-          body: JSON.stringify({ active: x.dataset.active === "true" }),
-        },
-      )
-        .then(() => {
-          flash("Reference status updated.");
-          void render();
-        })
-        .catch((err) => flash(err.message));
-    }),
-  );
-  root
-    .querySelectorAll<HTMLElement>("[data-verification]")
-    .forEach((x) =>
-      x.addEventListener(
-        "click",
-        () =>
-          void decideVerification(x.dataset.verification!, x.dataset.decision!),
-      ),
-    );
-  root.querySelectorAll<HTMLElement>("[data-triage]").forEach((x) =>
     x.addEventListener(
       "click",
-      () =>
-        void api(`/admin/reports/${x.dataset.triage}/triage`, {
+      wrapAction(async () => {
+        const reasonCode = await askInApp("Lift restriction", "Reason code:");
+        if (!reasonCode) return;
+        return api(`/admin/restrictions/${x.dataset.liftRestriction}/lift`, {
           method: "POST",
-          body: JSON.stringify({ status: x.dataset.status }),
-        })
-          .then(() => render())
-          .catch((e) => flash(e.message)),
+          body: JSON.stringify({ reasonCode }),
+        }).then(() => {
+          notify("Restriction lifted.");
+          void render();
+        });
+      }),
     ),
   );
   root
-    .querySelectorAll<HTMLElement>("[data-appeal]")
-    .forEach((x) =>
-      x.addEventListener(
-        "click",
-        () => void decideAppeal(x.dataset.appeal!, x.dataset.decision!),
-      ),
+    .querySelector<HTMLFormElement>("#platform-settings-form")
+    ?.addEventListener(
+      "submit",
+      wrapAction((e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget as HTMLFormElement);
+        return api("/admin/platform-settings", {
+          method: "PATCH",
+          body: JSON.stringify({
+            usernameCooldownDays: Number(f.get("usernameCooldownDays")),
+          }),
+        }).then(() => {
+          notify("Platform settings saved.");
+          void render();
+        });
+      }),
     );
-  root
-    .querySelectorAll<HTMLElement>("[data-admin-remove]")
-    .forEach((x) =>
-      x.addEventListener(
-        "click",
-        () => void removeContent(x.dataset.adminRemove!),
+  root.querySelectorAll<HTMLElement>("[data-hold-review]").forEach((x) =>
+    x.addEventListener(
+      "click",
+      wrapAction(async () => {
+        const reasonCode = await askInApp(
+          "Review identity hold",
+          "Review reason code:",
+        );
+        if (!reasonCode) return;
+        return api(`/admin/identity-holds/${x.dataset.holdReview}/review`, {
+          method: "POST",
+          body: JSON.stringify({ outcome: x.dataset.outcome, reasonCode }),
+        }).then(() => {
+          notify("Hold review recorded.");
+          void render();
+        });
+      }),
+    ),
+  );
+  root.querySelectorAll<HTMLElement>("[data-identity-conflict]").forEach((x) =>
+    x.addEventListener(
+      "click",
+      wrapAction(async () => {
+        const note = await askInApp(
+          "Resolve identity conflict",
+          "Explain the evidence and decision:",
+          true,
+        );
+        if (!note) return;
+        return api(
+          `/admin/identity-conflicts/${x.dataset.identityConflict}/decision`,
+          {
+            method: "POST",
+            body: JSON.stringify({ decision: x.dataset.decision, note }),
+          },
+        ).then(() => {
+          notify("Identity conflict decision recorded.");
+          void render();
+        });
+      }),
+    ),
+  );
+  root.querySelectorAll<HTMLElement>("[data-reference-kind]").forEach((x) =>
+    x.addEventListener(
+      "click",
+      wrapAction(() => {
+        return api(
+          `/admin/reference/${x.dataset.referenceKind}/${x.dataset.referenceId}/status`,
+          {
+            method: "PATCH",
+            body: JSON.stringify({ active: x.dataset.active === "true" }),
+          },
+        ).then(() => {
+          notify("Reference status updated.");
+          void render();
+        });
+      }),
+    ),
+  );
+  root.querySelectorAll<HTMLElement>("[data-verification]").forEach((x) =>
+    x.addEventListener(
+      "click",
+      wrapAction(() =>
+        decideVerification(x.dataset.verification!, x.dataset.decision!),
       ),
-    );
+    ),
+  );
+  root.querySelectorAll<HTMLElement>("[data-triage]").forEach((x) =>
+    x.addEventListener(
+      "click",
+      wrapAction(() =>
+        api(`/admin/reports/${x.dataset.triage}/triage`, {
+          method: "POST",
+          body: JSON.stringify({ status: x.dataset.status }),
+        }).then(() => render()),
+      ),
+    ),
+  );
+  root.querySelectorAll<HTMLElement>("[data-appeal]").forEach((x) =>
+    x.addEventListener(
+      "click",
+      wrapAction(() => decideAppeal(x.dataset.appeal!, x.dataset.decision!)),
+    ),
+  );
+  root.querySelectorAll<HTMLElement>("[data-admin-remove]").forEach((x) =>
+    x.addEventListener(
+      "click",
+      wrapAction(() => removeContent(x.dataset.adminRemove!)),
+    ),
+  );
   root.querySelectorAll<HTMLElement>("[data-listing-status]").forEach((x) =>
     x.addEventListener(
       "click",
-      () =>
-        void api(`/marketplace/listings/${x.dataset.listingStatus}/status`, {
+      wrapAction(() =>
+        api(`/marketplace/listings/${x.dataset.listingStatus}/status`, {
           method: "PATCH",
           body: JSON.stringify({ status: x.dataset.status }),
-        })
-          .then(() => render())
-          .catch((e) => flash(e.message)),
+        }).then(() => render()),
+      ),
     ),
   );
   root.querySelectorAll<HTMLElement>("[data-delete-listing]").forEach((x) =>
     x.addEventListener(
       "click",
-      () =>
-        void api(`/marketplace/listings/${x.dataset.deleteListing}`, {
+      wrapAction(async () => {
+        if (
+          !(await confirmDialog(
+            "Delete listing",
+            "Delete this listing? This cannot be undone.",
+            true,
+          ))
+        )
+          return;
+        await api(`/marketplace/listings/${x.dataset.deleteListing}`, {
           method: "DELETE",
-        })
-          .then(() => render())
-          .catch((e) => flash(e.message)),
+        });
+        notify("Listing deleted.");
+        await render();
+      }),
     ),
   );
   root.querySelectorAll<HTMLElement>("[data-delete-report]").forEach((x) =>
     x.addEventListener(
       "click",
-      () =>
-        void api(`/lost-found/reports/${x.dataset.deleteReport}`, {
+      wrapAction(async () => {
+        if (
+          !(await confirmDialog(
+            "Delete report",
+            "Delete this report? This cannot be undone.",
+            true,
+          ))
+        )
+          return;
+        await api(`/lost-found/reports/${x.dataset.deleteReport}`, {
           method: "DELETE",
-        })
-          .then(() => render())
-          .catch((e) => flash(e.message)),
+        });
+        notify("Report deleted.");
+        await render();
+      }),
     ),
   );
   root.querySelectorAll<HTMLElement>("[data-read]").forEach((x) =>
     x.addEventListener(
       "click",
-      () =>
-        void api(`/me/notifications/${x.dataset.read}/read`, { method: "POST" })
-          .then(() => render())
-          .catch((e) => flash(e.message)),
+      wrapAction(() =>
+        api(`/me/notifications/${x.dataset.read}/read`, {
+          method: "POST",
+        }).then(() => render()),
+      ),
     ),
   );
   const uni = root.querySelector<HTMLSelectElement>("#uni-select");
   if (uni) void loadUniversities(uni);
-  root
-    .querySelector("#mfa-setup")
-    ?.addEventListener("click", () => void setupMfa());
-  root
-    .querySelector<HTMLFormElement>("#mfa-confirm")
-    ?.addEventListener("submit", (e) => {
+  root.querySelector("#mfa-setup")?.addEventListener(
+    "click",
+    wrapAction(() => setupMfa()),
+  );
+  root.querySelector<HTMLFormElement>("#mfa-confirm")?.addEventListener(
+    "submit",
+    wrapAction((e) => {
       e.preventDefault();
-      void confirmMfa(new FormData(e.currentTarget as HTMLFormElement));
-    });
-  root
-    .querySelector<HTMLFormElement>("#mfa-login")
-    ?.addEventListener("submit", (e) => {
+      return confirmMfa(new FormData(e.currentTarget as HTMLFormElement));
+    }),
+  );
+  root.querySelector<HTMLFormElement>("#mfa-login")?.addEventListener(
+    "submit",
+    wrapAction((e) => {
       e.preventDefault();
-      void completeMfaLogin(new FormData(e.currentTarget as HTMLFormElement));
-    });
+      return completeMfaLogin(new FormData(e.currentTarget as HTMLFormElement));
+    }),
+  );
 }
 async function refreshSection() {
   searchVersion++;
@@ -1523,138 +1523,82 @@ function bindGallery() {
   update();
 }
 function bindContactButtons() {
-  root.querySelectorAll<HTMLElement>("[data-contact]").forEach((x) =>
-    x.addEventListener(
-      "click",
-      () =>
-        void api<any>(
-          `/marketplace/listings/${x.dataset.contact}/contact-reveal`,
-          { method: "POST" },
-        )
-          .then((d) =>
-            showInApp(
-              "Contact details",
-              [d.contact.phone, d.contact.telegram]
-                .filter(Boolean)
-                .join(" · ") + `\n\n${d.warning}`,
-            ),
-          )
-          .catch((e) => flash(e.message)),
-    ),
-  );
-  root.querySelectorAll<HTMLElement>("[data-lf-contact]").forEach((x) =>
-    x.addEventListener(
-      "click",
-      () =>
-        void api<any>(
-          `/lost-found/reports/${x.dataset.lfContact}/contact-reveal`,
-          { method: "POST" },
-        )
-          .then((d) =>
-            showInApp(
-              "Contact details",
-              [d.contact.phone, d.contact.telegram]
-                .filter(Boolean)
-                .join(" · ") + `\n\n${d.warning}`,
-            ),
-          )
-          .catch((e) => flash(e.message)),
-    ),
-  );
+  for (const [selector, path] of [
+    ["[data-contact]", "/marketplace/listings/"],
+    ["[data-lf-contact]", "/lost-found/reports/"],
+  ]) {
+    root.querySelectorAll<HTMLElement>(selector).forEach((button) => {
+      button.addEventListener(
+        "click",
+        wrapAction(async () => {
+          const id = button.dataset.contact ?? button.dataset.lfContact;
+          const data = await api<any>(path + id + "/contact-reveal", {
+            method: "POST",
+          });
+          await showInApp(
+            "Contact details",
+            [data.contact.phone, data.contact.telegram]
+              .filter(Boolean)
+              .join(" · ") +
+              "\n\n" +
+              data.warning,
+          );
+        }),
+      );
+    });
+  }
 }
 async function publishListing(form: HTMLFormElement) {
-  try {
-    const f = new FormData(form);
-    const type = String(f.get("listingType"));
-    const files = Array.from(
-      form.querySelector<HTMLInputElement>('input[name="images"]')?.files ?? [],
-    );
-    const mediaIds = [];
-    for (const file of files)
-      mediaIds.push(await upload(file, "marketplace_listing"));
-    await api("/marketplace/listings", {
-      method: "POST",
-      body: JSON.stringify({
-        listingType: type,
-        title: f.get("title"),
-        description: f.get("description"),
-        categoryId: f.get("categoryId"),
-        price: Number(f.get("price")),
-        borrowDays: f.get("borrowDays") ? Number(f.get("borrowDays")) : null,
-        mediaIds,
-        phone: f.get("phone") || null,
-        telegram: f.get("telegram") || null,
-      }),
-    });
-    setPage("marketplace");
-    flash("Listing published.");
-  } catch (e) {
-    publicationError(form, e);
-  }
+  const f = new FormData(form);
+  const type = String(f.get("listingType"));
+  const files = Array.from(
+    form.querySelector<HTMLInputElement>('input[name="images"]')?.files ?? [],
+  );
+  const mediaIds = [];
+  if (files.length) setLoadingLabel(form, "Uploading images...");
+  for (const file of files)
+    mediaIds.push(await upload(file, "marketplace_listing"));
+  setLoadingLabel(form, "Publishing your listing...");
+  await api("/marketplace/listings", {
+    method: "POST",
+    body: JSON.stringify({
+      listingType: type,
+      title: f.get("title"),
+      description: f.get("description"),
+      categoryId: f.get("categoryId"),
+      price: Number(f.get("price")),
+      borrowDays: f.get("borrowDays") ? Number(f.get("borrowDays")) : null,
+      mediaIds,
+      phone: f.get("phone") || null,
+      telegram: f.get("telegram") || null,
+    }),
+  });
+  setPage("marketplace");
+  notify("Listing published.");
 }
 async function publishReport(form: HTMLFormElement) {
-  try {
-    const f = new FormData(form);
-    const file = form.querySelector<HTMLInputElement>('input[name="image"]')
-      ?.files?.[0];
-    const mediaIds = file ? [await upload(file, "lost_found_report")] : [];
-    await api("/lost-found/reports", {
-      method: "POST",
-      body: JSON.stringify({
-        reportType: f.get("reportType"),
-        itemName: f.get("itemName"),
-        description: f.get("description"),
-        categoryId: f.get("categoryId"),
-        location: f.get("location"),
-        eventDate: f.get("eventDate"),
-        mediaIds,
-        phone: f.get("phone") || null,
-        telegram: f.get("telegram") || null,
-      }),
-    });
-    setPage("lost-found");
-    flash("Report published.");
-  } catch (e) {
-    publicationError(form, e);
-  }
-}
-function publicationError(form: HTMLFormElement, error: unknown) {
-  let message = form.querySelector<HTMLElement>(".publication-error");
-  if (!message) {
-    message = document.createElement("p");
-    message.className = "publication-error span-2";
-    message.setAttribute("role", "alert");
-    form.prepend(message);
-  }
-  message.textContent =
-    error instanceof Error
-      ? error.message
-      : "Could not publish. Please try again.";
-}
-async function submitPublication(
-  form: HTMLFormElement,
-  publish: (form: HTMLFormElement) => Promise<void>,
-) {
-  if (form.dataset.submitting === "true") return;
-  const button = form.querySelector<HTMLButtonElement>(
-    'button:not([type="button"])',
-  );
-  const label = button?.textContent ?? "Publish";
-  form.dataset.submitting = "true";
-  form.querySelector(".publication-error")?.remove();
-  if (button) {
-    button.disabled = true;
-    button.textContent = "Publishing…";
-  }
-  try {
-    await publish(form);
-  } finally {
-    delete form.dataset.submitting;
-    if (button) {
-      button.disabled = false;
-      button.textContent = label;
-    }
-  }
+  const f = new FormData(form);
+  const file = form.querySelector<HTMLInputElement>('input[name="image"]')
+    ?.files?.[0];
+  if (file) setLoadingLabel(form, "Uploading image...");
+  const mediaIds = file ? [await upload(file, "lost_found_report")] : [];
+  setLoadingLabel(form, "Submitting report...");
+  await api("/lost-found/reports", {
+    method: "POST",
+    body: JSON.stringify({
+      reportType: f.get("reportType"),
+      itemName: f.get("itemName"),
+      description: f.get("description"),
+      categoryId: f.get("categoryId"),
+      location: f.get("location"),
+      eventDate: f.get("eventDate"),
+      mediaIds,
+      phone: f.get("phone") || null,
+      telegram: f.get("telegram") || null,
+    }),
+  });
+  setPage("lost-found");
+  notify("Report published.");
 }
 async function reportContent(value: string) {
   const [targetType, targetId] = value.split(":");
@@ -1673,9 +1617,9 @@ async function reportContent(value: string) {
         description: "",
       }),
     });
-    flash("Report submitted for review.");
+    notify("Report submitted for review.");
   } catch (e) {
-    flash((e as Error).message);
+    notifyError(e);
   }
 }
 async function loadUniversities(select: HTMLSelectElement) {
@@ -1687,7 +1631,7 @@ async function loadUniversities(select: HTMLSelectElement) {
     const campus = root.querySelector<HTMLSelectElement>("#campus-select");
     if (campus) await loadCampuses(campus, select.value);
   } catch (e) {
-    flash((e as Error).message);
+    notifyError(e);
   }
 }
 async function loadCampuses(select: HTMLSelectElement, uniId?: string) {
@@ -1706,7 +1650,7 @@ async function loadCampuses(select: HTMLSelectElement, uniId?: string) {
     select.addEventListener("change", () => void loadUnits(select.value));
     if (select.value) await loadUnits(select.value);
   } catch (e) {
-    flash((e as Error).message);
+    notifyError(e);
   }
 }
 async function loadUnits(campusId: string) {
@@ -1735,7 +1679,7 @@ async function loadUnits(campusId: string) {
   } catch (e) {
     select.innerHTML =
       '<option value="">Could not load units. Retry by changing campus.</option>';
-    flash((e as Error).message);
+    notifyError(e);
   }
 }
 async function loadCatalogs() {
@@ -1748,8 +1692,6 @@ async function loadCatalogs() {
   });
 }
 async function submitVerification(form: HTMLFormElement) {
-  const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-  if (submit?.disabled) return;
   const progress = form.querySelector<HTMLElement>("#verification-progress");
   try {
     const f = new FormData(form);
@@ -1765,15 +1707,13 @@ async function submitVerification(form: HTMLFormElement) {
       if (!["image/jpeg", "image/png", "image/webp"].includes(file.type))
         throw new Error("Use JPEG, PNG, or WebP images for your ID card.");
     }
-    if (submit) {
-      submit.disabled = true;
-      submit.textContent = "Uploading ID images…";
-    }
+    setLoadingLabel(form, "Uploading ID images...");
     if (progress) progress.textContent = "Uploading the front of your ID card…";
     const frontId = await upload(front, "verification_id_front");
     if (progress) progress.textContent = "Uploading the back of your ID card…";
     const backId = await upload(back, "verification_id_back");
     if (progress) progress.textContent = "Submitting your application…";
+    setLoadingLabel(form, "Submitting for review...");
     await api("/me/verification", {
       method: "POST",
       body: JSON.stringify({
@@ -1789,15 +1729,12 @@ async function submitVerification(form: HTMLFormElement) {
       }),
     });
     if (actor) actor.verificationStatus = "pending";
-    flash("Verification submitted. The Founder will review it.");
+    notify("Verification submitted. The Founder will review it.");
+    await render();
   } catch (e) {
-    flash((e as Error).message);
+    throw e;
   } finally {
-    if (form.isConnected && submit) {
-      submit.disabled = false;
-      submit.textContent = "Submit for review";
-      if (progress) progress.textContent = "";
-    }
+    if (progress) progress.textContent = "";
   }
 }
 async function decideVerification(id: string, decision: string) {
@@ -1812,33 +1749,27 @@ async function decideVerification(id: string, decision: string) {
       )) ?? undefined;
   if ((decision === "rejected" || decision === "info_requested") && !reasonCode)
     return;
-  try {
-    await api(`/admin/verifications/${id}/decision`, {
-      method: "POST",
-      body: JSON.stringify({
-        decision,
-        reasonCode,
-        additionalInfo: reasonCode,
-      }),
-    });
-    flash("Decision recorded.");
-    await render();
-  } catch (e) {
-    flash((e as Error).message);
-  }
+
+  await api(`/admin/verifications/${id}/decision`, {
+    method: "POST",
+    body: JSON.stringify({
+      decision,
+      reasonCode,
+      additionalInfo: reasonCode,
+    }),
+  });
+  notify("Decision recorded.");
+  await render();
 }
 async function decideAppeal(id: string, decision: string) {
   const reasonCode = await askInApp("Decide appeal", "Decision reason code:");
   if (!reasonCode) return;
-  try {
-    await api(`/admin/appeals/${id}/decision`, {
-      method: "POST",
-      body: JSON.stringify({ decision, reasonCode }),
-    });
-    await render();
-  } catch (e) {
-    flash((e as Error).message);
-  }
+
+  await api(`/admin/appeals/${id}/decision`, {
+    method: "POST",
+    body: JSON.stringify({ decision, reasonCode }),
+  });
+  await render();
 }
 async function removeContent(value: string) {
   const [type, id] = value.split(":");
@@ -1848,127 +1779,113 @@ async function removeContent(value: string) {
   );
   if (!reasonCode) return;
   const routeType = type === "lost_found" ? "lost-found" : type;
-  try {
-    await api(`/admin/content/${routeType}/${id}/remove`, {
-      method: "POST",
-      body: JSON.stringify({ reasonCode }),
-    });
-    await render();
-  } catch (e) {
-    flash((e as Error).message);
-  }
+
+  await api(`/admin/content/${routeType}/${id}/remove`, {
+    method: "POST",
+    body: JSON.stringify({ reasonCode }),
+  });
+  await render();
 }
 async function setupMfa() {
   const button = root.querySelector<HTMLButtonElement>("#mfa-setup");
-  if (!button || button.disabled) return;
-  button.disabled = true;
-  button.textContent = "Generating setup code…";
-  try {
-    const d = await api<any>("/auth/mfa/setup", { method: "POST", body: "{}" });
-    const host = root.querySelector<HTMLDivElement>("#mfa-secret");
-    if (host) {
-      const instructions = document.createElement("p");
-      let qr: HTMLImageElement | undefined;
-      try {
-        qr = document.createElement("img");
-        qr.className = "mfa-qr";
-        qr.alt = "Private authenticator setup QR code";
-        qr.src = await QRCode.toDataURL(d.otpauthUrl, {
-          errorCorrectionLevel: "M",
-          margin: 2,
-          width: 240,
-        });
-        instructions.textContent =
-          "Scan this code with your authenticator app. Keep it private.";
-      } catch {
-        instructions.textContent =
-          "QR generation failed. Open the manual setup key below in your authenticator app.";
-        qr = undefined;
-      }
+  if (!button) return;
 
-      const manual = document.createElement("details");
-      manual.className = "mfa-manual-key";
-      const summary = document.createElement("summary");
-      summary.textContent = "Can't scan? Enter the setup key manually";
-      const label = document.createElement("p");
-      label.textContent = "Authenticator setup key (keep private):";
-      const secret = document.createElement("code");
-      secret.textContent = d.secret;
-      manual.append(summary, label, secret);
-      host.replaceChildren(instructions, ...(qr ? [qr] : []), manual);
+  const d = await api<any>("/auth/mfa/setup", { method: "POST", body: "{}" });
+  const host = root.querySelector<HTMLDivElement>("#mfa-secret");
+  if (host) {
+    const instructions = document.createElement("p");
+    let qr: HTMLImageElement | undefined;
+    try {
+      qr = document.createElement("img");
+      qr.className = "mfa-qr";
+      qr.alt = "Private authenticator setup QR code";
+      qr.src = await QRCode.toDataURL(d.otpauthUrl, {
+        errorCorrectionLevel: "M",
+        margin: 2,
+        width: 240,
+      });
+      instructions.textContent =
+        "Scan this code with your authenticator app. Keep it private.";
+    } catch {
+      instructions.textContent =
+        "QR generation failed. Open the manual setup key below in your authenticator app.";
+      qr = undefined;
     }
-    const f = root.querySelector<HTMLFormElement>("#mfa-confirm");
-    if (f) f.hidden = false;
-  } catch (e) {
-    flash((e as Error).message);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Generate new setup code";
+
+    const manual = document.createElement("details");
+    manual.className = "mfa-manual-key";
+    const summary = document.createElement("summary");
+    summary.textContent = "Can't scan? Enter the setup key manually";
+    const label = document.createElement("p");
+    label.textContent = "Authenticator setup key (keep private):";
+    const secret = document.createElement("code");
+    secret.textContent = d.secret;
+    manual.append(summary, label, secret);
+    host.replaceChildren(instructions, ...(qr ? [qr] : []), manual);
   }
+  const f = root.querySelector<HTMLFormElement>("#mfa-confirm");
+  if (f) f.hidden = false;
 }
 async function confirmMfa(form: FormData) {
-  try {
-    await api("/auth/mfa/confirm-setup", {
-      method: "POST",
-      body: JSON.stringify({ code: form.get("code") }),
-    });
-    if (actor) {
-      actor.mfaEnabled = true;
-      actor.mfaVerified = true;
-    }
-    setPage("admin");
-  } catch (e) {
-    flash((e as Error).message);
+  await api("/auth/mfa/confirm-setup", {
+    method: "POST",
+    body: JSON.stringify({ code: form.get("code") }),
+  });
+  if (actor) {
+    actor.mfaEnabled = true;
+    actor.mfaVerified = true;
   }
+  setPage("admin");
 }
 async function completeMfaLogin(form: FormData) {
-  try {
-    await api("/auth/mfa/verify", {
-      method: "POST",
-      body: JSON.stringify({ code: form.get("code") }),
-    });
-    if (actor) actor.mfaVerified = true;
-    setPage("admin");
-  } catch (e) {
-    flash((e as Error).message);
-  }
+  await api("/auth/mfa/verify", {
+    method: "POST",
+    body: JSON.stringify({ code: form.get("code") }),
+  });
+  if (actor) actor.mfaVerified = true;
+  setPage("admin");
 }
 async function handleMagicLinks() {
   const params = new URLSearchParams(location.search);
   const verify = params.get("verify");
   const reset = params.get("reset");
   if (verify) {
+    const stop = notify("Verifying your email...", "info", true);
+    if (!root.childElementCount)
+      root.innerHTML =
+        '<main class="main-content"><p role="status">Verifying your email...</p></main>';
     try {
       await api("/auth/email/verify", {
         method: "POST",
         body: JSON.stringify({ token: verify }),
       });
       history.replaceState(null, "", "/?page=signin");
-      flash("Email verified. Sign in to submit student verification.");
+      notify("Email verified. Sign in to submit student verification.");
     } catch (e) {
-      flash((e as Error).message);
+      notifyError(e);
+    } finally {
+      stop();
     }
   }
   if (reset) {
     shell(
       `${heading("ACCOUNT SECURITY", "Choose a new password")}<form id="complete-reset" class="panel form-stack narrow"><label>New password<input type="password" name="password" minlength="8" required /></label><button class="button primary">Reset password</button></form>`,
     );
-    root
-      .querySelector<HTMLFormElement>("#complete-reset")
-      ?.addEventListener("submit", (e) => {
+    root.querySelector<HTMLFormElement>("#complete-reset")?.addEventListener(
+      "submit",
+      wrapAction((e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget as HTMLFormElement);
-        void api("/auth/password/reset/complete", {
+        return api("/auth/password/reset/complete", {
           method: "POST",
           body: JSON.stringify({ token: reset, password: f.get("password") }),
-        })
-          .then(() => {
-            history.replaceState(null, "", "/");
-            setPage("signin");
-            flash("Password reset. Sign in.");
-          })
-          .catch((err) => flash(err.message));
-      });
+        }).then(() => {
+          history.replaceState(null, "", "/");
+          setPage("signin");
+          notify("Password reset. Sign in.");
+        });
+      }),
+    );
   }
 }
 window.addEventListener("popstate", () => void render());

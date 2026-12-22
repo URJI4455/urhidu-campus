@@ -111,12 +111,14 @@ test("publishing guards repeated submissions and preserves a failed form", async
   await page.getByLabel("Price / maximum budget (ETB)").fill("100");
   await page.getByRole("button", { name: "Publish listing" }).click();
   await expect(
-    page.getByRole("button", { name: "Publishing…" }),
+    page.getByRole("button", { name: "Publishing your listing..." }),
   ).toBeDisabled();
   await page.locator("#listing-form").dispatchEvent("submit");
   await expect.poll(() => submissions).toBe(1);
   release();
-  await expect(page.getByRole("alert")).toHaveText("Please retry");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Campus could not complete the request. Please try again shortly.",
+  );
   await expect(page.getByLabel("Item name")).toHaveValue("Calculator");
   await page.getByRole("button", { name: "Publish listing" }).click();
   await expect(

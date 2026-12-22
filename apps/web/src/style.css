@@ -486,11 +486,6 @@ select:focus-visible {
 .rating-options label:has(input:focus-visible) {
   outline: 3px solid var(--brand-navy);
 }
-.feedback-error {
-  color: #a62332;
-  margin: 0;
-  font-size: 13px;
-}
 .span-2 {
   grid-column: span 2;
 }
@@ -688,13 +683,9 @@ select:focus-visible {
   color: var(--primary);
   padding: 10px;
 }
-.search-status,
-.publication-error {
+.search-status {
   font-size: 13px;
   color: var(--muted);
-}
-.publication-error {
-  color: #a62332;
 }
 .detail-info {
   display: grid;
@@ -1107,19 +1098,6 @@ tbody tr:last-child td {
 .nav-item.active {
   color: var(--brand-navy);
   font-weight: 700;
-}
-.toast {
-  position: fixed;
-  z-index: 40;
-  top: 80px;
-  right: 18px;
-  max-width: min(90vw, 480px);
-  padding: 13px 16px;
-  background: #191d34;
-  color: #fff;
-  border-radius: 10px;
-  box-shadow: 0 8px 24px #0002;
-  font-size: 13px;
 }
 .admin-sidebar button:hover,
 .nav-item:hover {
