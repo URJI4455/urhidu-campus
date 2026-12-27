@@ -1,0 +1,114 @@
+.maintenance-page {
+  min-height: 100vh;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 90% 0%, var(--brand-pale), transparent 42rem),
+    var(--surface);
+}
+.maintenance-header {
+  padding: 20px max(24px, calc((100vw - 1160px) / 2));
+  border-bottom: 1px solid var(--line);
+}
+.maintenance-main {
+  display: grid;
+  place-items: center;
+  padding: clamp(32px, 7vw, 100px) 20px;
+}
+.maintenance-card {
+  width: min(100%, 740px);
+  padding: clamp(24px, 5vw, 56px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 16px 44px #00185318;
+  line-height: 1.65;
+}
+.maintenance-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 12px;
+  border: 1px solid var(--brand-line);
+  border-radius: 99px;
+  background: var(--brand-wash);
+  color: var(--primary);
+  font-size: 0.73rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+.maintenance-status span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.maintenance-card h1 {
+  margin: 20px 0 16px;
+  font-size: clamp(2.1rem, 5vw, 3.5rem);
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+}
+.maintenance-card p {
+  margin: 0 0 14px;
+  color: var(--muted);
+}
+.maintenance-card .maintenance-lead {
+  color: var(--ink);
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+.maintenance-details,
+.maintenance-closing {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.maintenance-card h2 {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+  line-height: 1.4;
+}
+.maintenance-details ul {
+  margin: 0;
+  padding-left: 22px;
+  color: var(--muted);
+}
+.maintenance-details li::marker {
+  color: var(--primary);
+}
+.maintenance-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  text-decoration: none;
+}
+.maintenance-link:hover {
+  text-decoration: none;
+}
+.maintenance-link svg {
+  width: 20px;
+  height: 20px;
+}
+.maintenance-card .maintenance-signature {
+  margin: 22px 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+}
+@media (max-width: 480px) {
+  .maintenance-header {
+    padding: 14px 20px;
+  }
+  .maintenance-main {
+    padding: 24px 14px;
+  }
+  .maintenance-card {
+    border-radius: 18px;
+  }
+  .maintenance-link {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+}
