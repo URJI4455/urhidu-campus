@@ -46,34 +46,9 @@ export async function isMaintenanceAdministrator(
   return Boolean(result.rowCount);
 }
 
-export async function isMaintenanceAdminSession(
-  req: FastifyRequest,
-): Promise<boolean> {
-  const raw = req.cookies.cs_session;
-  if (!raw) return false;
-  const result = await query(
-    `SELECT 1
-     FROM user_sessions s
-     JOIN users u ON u.id=s.user_id
-     JOIN admin_role_assignments a ON a.user_id=u.id
-     WHERE s.refresh_token_hash=$1
-       AND s.revoked_at IS NULL
-       AND s.expires_at>now()
-       AND s.last_active_at>now()-interval '14 days'
-       AND u.status='active'
-       AND u.mfa_enabled=true
-       AND a.revoked_at IS NULL
-       AND (a.expires_at IS NULL OR a.expires_at>now())
-     LIMIT 1`,
-    [tokenHash(raw)],
-  );
-  return Boolean(result.rowCount);
-}
-
 export function maintenanceRequestAllowed(
   url: string,
   isAdministrator: boolean,
-  isAdminSession = false,
 ): boolean {
   const pathname = url.split("?")[0] ?? "";
   if (isAdministrator) return true;

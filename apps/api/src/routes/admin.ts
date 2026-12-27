@@ -738,7 +738,7 @@ export function registerAdminRoutes(app: FastifyInstance) {
   );
   app.get(
     "/api/v1/admin/platform-settings",
-    { preHandler: requireFounder("account.restrict") },
+    { preHandler: requireAuth({ permission: "settings.manage" }) },
     async () => {
       const [settings, geofences] = await Promise.all([
         query<any>(
@@ -753,7 +753,7 @@ export function registerAdminRoutes(app: FastifyInstance) {
   );
   app.patch(
     "/api/v1/admin/platform-settings",
-    { preHandler: requireFounder("account.restrict") },
+    { preHandler: requireAuth({ permission: "settings.manage" }) },
     async (req, reply) => {
       const b = req.body as any;
       if (

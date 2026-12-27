@@ -23,6 +23,9 @@ describe("Campus maintenance mode", () => {
       true,
     );
     expect(maintenanceRequestAllowed("/api/v1/auth/login", false)).toBe(true);
+    expect(maintenanceRequestAllowed("/api/v1/auth/register", false)).toBe(
+      false,
+    );
     expect(maintenanceRequestAllowed("/api/v1/me", false)).toBe(false);
     expect(maintenanceRequestAllowed("/api/v1/me", true)).toBe(true);
     expect(maintenanceRequestAllowed("/api/v1/admin/overview", false)).toBe(

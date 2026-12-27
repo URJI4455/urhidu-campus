@@ -169,6 +169,9 @@ function authView() {
   return `${heading("WELCOME TO CAMPUS", "Find it. Share it. Pass it on.", "A student marketplace and Lost & Found for verified Haramaya University students.")}
   <section class="auth-grid"><div class="auth-aside"><div class="auth-brand" aria-label="URHIDU Campus">${brandLockup()}</div><h2>One campus community.</h2><p>Discover items, borrow what you need, and help a lost item find its way home.</p><div class="pill-row"><span>Marketplace</span><span>Lost & Found</span><span>Verified students</span></div></div><div class="panel auth-panel"><div class="tabs"><button class="tab active" data-auth-tab="login">Sign in</button><button class="tab" data-auth-tab="register">Create account</button></div><div id="auth-form"></div></div></section>`;
 }
+function adminAuthView() {
+  return `${heading("ADMINISTRATOR ACCESS", "Sign in to Campus", "Use the existing administrator account and complete MFA verification.")}<section class="panel auth-panel narrow"><div id="auth-form"></div></section>`;
+}
 function renderAuthForm(mode: "login" | "register" = "login") {
   const host = root.querySelector<HTMLDivElement>("#auth-form");
   if (!host) return;
@@ -625,7 +628,8 @@ async function adminView() {
     content = `<form id="platform-settings-form" class="form-stack">
       <section class="panel form-stack">
         <h3>Maintenance Mode</h3>
-        <p class="muted" id="maintenance-status">Status: <strong>${maintenanceOn ? "ON" : "OFF"}</strong></p>
+        <p class="muted" id="maintenance-status">Status: <strong>${maintenanceOn ? "Enabled" : "Disabled"}</strong></p>
+        <p class="muted">Public access: <strong>${maintenanceOn ? "Restricted" : "Available"}</strong><br/>Administrator access: <strong>Available</strong></p>
         <label><input type="checkbox" name="maintenanceMode" ${maintenanceOn ? "checked" : ""}/> ${maintenanceOn ? "Maintenance Mode is enabled" : "Enable Maintenance Mode"}</label>
         <small class="muted">When ON, public and ordinary account access is replaced by the Major Updates announcement. Authorized administrators retain access.</small>
       </section>
@@ -658,6 +662,7 @@ async function adminView() {
     content = `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Reason</th></tr></thead><tbody>${d.entries.map((e: any) => `<tr><td>${new Date(e.created_at).toLocaleString()}</td><td>${esc(e.actor ?? "System")}</td><td>${esc(e.action)}</td><td>${esc(e.target_type)} ${esc(e.target_id)}</td><td>${esc(e.reason_code ?? "—")}</td></tr>`).join("")}</tbody></table></div>`;
   }
   return `${heading("ADMINISTRATION", "Campus dashboard", "Sensitive actions are permission-checked and recorded.")}
+    <div class="button-row"><button class="button secondary" data-page="landing-preview">Preview public landing</button><button class="button secondary" data-page="auth-preview-login">Preview public login</button><button class="button secondary" data-page="auth-preview-register">Preview registration</button></div>
     <div class="admin-layout"><aside class="admin-sidebar" aria-label="Administrator navigation">${menu.map(([id, label]) => `<button data-admin-panel="${id}" class="${panel === id ? "selected" : ""}">${esc(label)}</button>`).join("")}</aside><section class="panel admin-main"><h2>${esc(menu.find(([id]) => id === panel)?.[1] ?? "Overview")}</h2>${content}</section></div>`;
 }
 async function mfaView(setup: boolean) {
@@ -691,11 +696,26 @@ async function render() {
     if (
       maintenanceState === "on" &&
       !maintenanceAdminAccess &&
-      !["signin", "mfa", "mfa-setup"].includes(page)
+      !(
+        (page === "admin-login" && !actor) ||
+        ["mfa", "mfa-setup"].includes(page)
+      )
     ) {
       unmountLanding?.();
       unmountLanding = undefined;
       root.innerHTML = maintenancePage();
+      return;
+    }
+    if (
+      maintenanceState === "on" &&
+      !maintenanceAdminAccess &&
+      !actor &&
+      page === "admin-login"
+    ) {
+      unmountLanding?.();
+      unmountLanding = undefined;
+      shell(adminAuthView());
+      renderAuthForm("login");
       return;
     }
     if (!actor) {
@@ -733,6 +753,37 @@ async function render() {
     }
     unmountLanding?.();
     unmountLanding = undefined;
+    if (
+      maintenanceState === "on" &&
+      maintenanceAdminAccess &&
+      page === "landing-preview"
+    ) {
+      root.innerHTML = landingPage();
+      syncThemeControls();
+      unmountLanding = mountLanding(root, (url) => {
+        history.pushState(null, "", url);
+        void render();
+      });
+      return;
+    }
+    if (
+      maintenanceState === "on" &&
+      maintenanceAdminAccess &&
+      page === "auth-preview-login"
+    ) {
+      shell(authView());
+      renderAuthForm("login");
+      return;
+    }
+    if (
+      maintenanceState === "on" &&
+      maintenanceAdminAccess &&
+      page === "auth-preview-register"
+    ) {
+      shell(authView());
+      renderAuthForm("register");
+      return;
+    }
     if (page === "signin") page = "home";
     if (
       !actor.role &&
@@ -757,6 +808,10 @@ async function render() {
     if (
       ![
         "home",
+        "admin-login",
+        "landing-preview",
+        "auth-preview-login",
+        "auth-preview-register",
         "marketplace",
         "lost-found",
         "notifications",
@@ -1238,7 +1293,9 @@ function bindPage() {
         const statusText = root.querySelector<HTMLElement>(
           "#maintenance-status",
         )?.textContent;
-        const currentlyOn = statusText?.includes("ON") === true;
+        const currentlyOn =
+          statusText?.includes("ON") === true ||
+          statusText?.includes("Enabled") === true;
         if (maintenanceMode !== currentlyOn) {
           const confirmed = await confirmDialog(
             maintenanceMode

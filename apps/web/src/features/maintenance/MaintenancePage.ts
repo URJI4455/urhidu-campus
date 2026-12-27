@@ -28,6 +28,7 @@ export function maintenancePage(): string {
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 11.5 21 4l-4 16-6-5-3 3v-6l9-6-12 6z"/></svg>
             Follow updates on Telegram
           </a>
+          <a class="maintenance-admin-link" href="/?page=admin-login">Administrator sign in</a>
           <p class="maintenance-signature">THE CAMPUS TEAM</p>
         </div>
       </section>

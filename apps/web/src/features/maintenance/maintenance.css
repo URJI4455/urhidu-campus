@@ -89,6 +89,14 @@
   width: 20px;
   height: 20px;
 }
+.maintenance-card .maintenance-admin-link {
+  display: block;
+  width: fit-content;
+  margin-top: 14px;
+  color: var(--primary);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
 .maintenance-card .maintenance-signature {
   margin: 22px 0 0;
   color: var(--muted);
