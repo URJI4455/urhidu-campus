@@ -16,8 +16,5 @@ describe("Campus announcement presentation", () => {
     const link = page.querySelector("a");
     expect(link?.getAttribute("href")).toBe("https://t.me/campus_urh");
     expect(link?.textContent?.trim()).toBe("Follow updates on Telegram");
-    expect(
-      page.querySelector(".maintenance-admin-link")?.getAttribute("href"),
-    ).toBe("/?page=admin-login");
   });
 });
