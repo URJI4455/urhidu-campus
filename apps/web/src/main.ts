@@ -29,6 +29,7 @@ import { landingPage, mountLanding } from "./features/landing/LandingPage";
 import { initializeTheme, syncThemeControls } from "./theme";
 import { landingReport, bindLandingReport } from "./landing-report";
 import { brandLockup } from "./brand";
+import { maintenancePage } from "./features/maintenance/MaintenancePage";
 import {
   notify,
   notifyError,
@@ -69,7 +70,30 @@ let lfQuery = "";
 let searchVersion = 0;
 let appealTargets: any[] = [];
 let unmountLanding: (() => void) | undefined;
+let maintenanceState: "unknown" | "off" | "on" = "unknown";
+let maintenanceAdminAccess = false;
 initializeTheme();
+
+async function refreshMaintenanceStatus() {
+  try {
+    const status = await api<{
+      maintenanceMode: boolean;
+      administratorAccess: boolean;
+    }>("/maintenance/status");
+    const nextState = status.maintenanceMode ? "on" : "off";
+    const changed =
+      nextState !== maintenanceState ||
+      status.administratorAccess !== maintenanceAdminAccess;
+    maintenanceState = nextState;
+    maintenanceAdminAccess = status.administratorAccess;
+    return changed;
+  } catch {
+    const changed = maintenanceState !== "unknown";
+    maintenanceState = "unknown";
+    maintenanceAdminAccess = false;
+    return changed;
+  }
+}
 function setPage(value: string) {
   searchVersion++;
   page = value;
@@ -594,7 +618,20 @@ async function adminView() {
     const cooldown =
       d.settings.find((s: any) => s.setting_key === "username_cooldown_days")
         ?.setting_value ?? 30;
-    content = `<form id="platform-settings-form" class="form-stack"><label>Username change cooldown (days)<input type="number" name="usernameCooldownDays" min="0" max="365" value="${esc(cooldown)}" required/></label><button class="button primary">Save settings</button></form><div class="callout">Geofence configuration is stored per service, but GPS enforcement remains disabled until an approved policy defines coordinates and user consent.</div>`;
+    const maintenanceSetting =
+      d.settings.find((s: any) => s.setting_key === "maintenance_mode")
+        ?.setting_value ?? false;
+    const maintenanceOn = maintenanceSetting === true;
+    content = `<form id="platform-settings-form" class="form-stack">
+      <section class="panel form-stack">
+        <h3>Maintenance Mode</h3>
+        <p class="muted" id="maintenance-status">Status: <strong>${maintenanceOn ? "ON" : "OFF"}</strong></p>
+        <label><input type="checkbox" name="maintenanceMode" ${maintenanceOn ? "checked" : ""}/> ${maintenanceOn ? "Maintenance Mode is enabled" : "Enable Maintenance Mode"}</label>
+        <small class="muted">When ON, public and ordinary account access is replaced by the Major Updates announcement. Authorized administrators retain access.</small>
+      </section>
+      <label>Username change cooldown (days)<input type="number" name="usernameCooldownDays" min="0" max="365" value="${esc(cooldown)}" required/></label>
+      <button class="button primary">Save settings</button>
+    </form><div class="callout">Geofence configuration is stored per service, but GPS enforcement remains disabled until an approved policy defines coordinates and user consent.</div>`;
   } else if (panel === "marketplace" || panel === "lost-found") {
     const d = await api<any>(
       panel === "marketplace"
@@ -644,6 +681,23 @@ async function render() {
   try {
     const params = new URLSearchParams(location.search);
     page = params.get("page") ?? "home";
+    await refreshMaintenanceStatus();
+    if (maintenanceState === "unknown") {
+      unmountLanding?.();
+      unmountLanding = undefined;
+      root.innerHTML = maintenancePage();
+      return;
+    }
+    if (
+      maintenanceState === "on" &&
+      !maintenanceAdminAccess &&
+      !["signin", "mfa", "mfa-setup"].includes(page)
+    ) {
+      unmountLanding?.();
+      unmountLanding = undefined;
+      root.innerHTML = maintenancePage();
+      return;
+    }
     if (!actor) {
       try {
         await refreshCsrf();
@@ -1177,18 +1231,36 @@ function bindPage() {
     .querySelector<HTMLFormElement>("#platform-settings-form")
     ?.addEventListener(
       "submit",
-      wrapAction((e) => {
+      wrapAction(async (e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget as HTMLFormElement);
-        return api("/admin/platform-settings", {
+        const maintenanceMode = f.has("maintenanceMode");
+        const statusText = root.querySelector<HTMLElement>(
+          "#maintenance-status",
+        )?.textContent;
+        const currentlyOn = statusText?.includes("ON") === true;
+        if (maintenanceMode !== currentlyOn) {
+          const confirmed = await confirmDialog(
+            maintenanceMode
+              ? "Enable Maintenance Mode?"
+              : "Disable Maintenance Mode?",
+            maintenanceMode
+              ? "Campus will immediately show the Major Updates announcement to public visitors and ordinary accounts."
+              : "Campus will immediately reopen to public visitors and ordinary accounts.",
+            maintenanceMode,
+          );
+          if (!confirmed) return;
+        }
+        await api("/admin/platform-settings", {
           method: "PATCH",
           body: JSON.stringify({
             usernameCooldownDays: Number(f.get("usernameCooldownDays")),
+            maintenanceMode,
           }),
-        }).then(() => {
-          notify("Platform settings saved.");
-          void render();
         });
+        notify("Platform settings saved.");
+        await refreshMaintenanceStatus();
+        void render();
       }),
     );
   root.querySelectorAll<HTMLElement>("[data-hold-review]").forEach((x) =>
@@ -1892,5 +1964,10 @@ window.addEventListener("popstate", () => void render());
 startInstallation();
 if ("serviceWorker" in navigator)
   void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+window.setInterval(() => {
+  void refreshMaintenanceStatus().then((changed) => {
+    if (changed) void render();
+  });
+}, 15_000);
 await handleMagicLinks();
 if (!new URLSearchParams(location.search).has("reset")) await render();

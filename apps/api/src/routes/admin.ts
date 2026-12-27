@@ -756,6 +756,16 @@ export function registerAdminRoutes(app: FastifyInstance) {
     { preHandler: requireFounder("account.restrict") },
     async (req, reply) => {
       const b = req.body as any;
+      if (
+        b.maintenanceMode !== undefined &&
+        typeof b.maintenanceMode !== "boolean"
+      )
+        return reply.code(400).send({
+          error: {
+            code: "INVALID_SETTING",
+            message: "Maintenance mode must be true or false.",
+          },
+        });
       if (b.usernameCooldownDays !== undefined) {
         const days = Number(b.usernameCooldownDays);
         if (!Number.isInteger(days) || days < 0 || days > 365)
@@ -765,38 +775,65 @@ export function registerAdminRoutes(app: FastifyInstance) {
               message: "Username cooldown must be from 0 to 365 days.",
             },
           });
-        await query(
-          `INSERT INTO platform_settings(setting_key,setting_value,updated_by) VALUES('username_cooldown_days',$1::jsonb,$2) ON CONFLICT(setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value,updated_by=EXCLUDED.updated_by,updated_at=now()`,
-          [JSON.stringify(days), req.actor!.id],
-        );
       }
-      if (
-        b.geofence &&
-        ["marketplace", "lost_found"].includes(b.geofence.serviceKey) &&
-        typeof b.geofence.enabled === "boolean"
-      ) {
-        await query(
-          `UPDATE service_geofence_configs SET enabled=$1,config_json=$2::jsonb,updated_by=$3,updated_at=now() WHERE service_key=$4`,
+      await transaction(async (client) => {
+        let previousMaintenance: unknown = false;
+        if (b.maintenanceMode !== undefined) {
+          const previous = await client.query<{ setting_value: unknown }>(
+            "SELECT setting_value FROM platform_settings WHERE setting_key='maintenance_mode' FOR UPDATE",
+          );
+          if (previous.rows[0])
+            previousMaintenance = previous.rows[0].setting_value;
+        }
+        if (b.usernameCooldownDays !== undefined) {
+          const days = Number(b.usernameCooldownDays);
+          await client.query(
+            `INSERT INTO platform_settings(setting_key,setting_value,updated_by) VALUES('username_cooldown_days',$1::jsonb,$2) ON CONFLICT(setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value,updated_by=EXCLUDED.updated_by,updated_at=now()`,
+            [JSON.stringify(days), req.actor!.id],
+          );
+        }
+        if (b.maintenanceMode !== undefined) {
+          await client.query(
+            `INSERT INTO platform_settings(setting_key,setting_value,updated_by) VALUES('maintenance_mode',$1::jsonb,$2) ON CONFLICT(setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value,updated_by=EXCLUDED.updated_by,updated_at=now()`,
+            [JSON.stringify(b.maintenanceMode), req.actor!.id],
+          );
+        }
+        if (
+          b.geofence &&
+          ["marketplace", "lost_found"].includes(b.geofence.serviceKey) &&
+          typeof b.geofence.enabled === "boolean"
+        ) {
+          await client.query(
+            `UPDATE service_geofence_configs SET enabled=$1,config_json=$2::jsonb,updated_by=$3,updated_at=now() WHERE service_key=$4`,
+            [
+              b.geofence.enabled,
+              JSON.stringify(b.geofence.config ?? {}),
+              req.actor!.id,
+              b.geofence.serviceKey,
+            ],
+          );
+        }
+        await client.query(
+          `INSERT INTO admin_audit_log(actor_user_id,action,target_type,target_id,service,reason_code,before_after)
+           VALUES($1,$2,$3,$4,$5,$6,$7)`,
           [
-            b.geofence.enabled,
-            JSON.stringify(b.geofence.config ?? {}),
             req.actor!.id,
-            b.geofence.serviceKey,
+            "platform.settings_updated",
+            "platform",
+            null,
+            null,
+            null,
+            JSON.stringify({
+              usernameCooldownDays: b.usernameCooldownDays,
+              maintenanceMode:
+                b.maintenanceMode !== undefined
+                  ? { from: previousMaintenance === true, to: b.maintenanceMode }
+                  : undefined,
+              geofenceService: b.geofence?.serviceKey,
+            }),
           ],
         );
-      }
-      await audit(
-        req.actor!.id,
-        "platform.settings_updated",
-        "platform",
-        undefined,
-        undefined,
-        undefined,
-        {
-          usernameCooldownDays: b.usernameCooldownDays,
-          geofenceService: b.geofence?.serviceKey,
-        },
-      );
+      });
       return { message: "Platform settings saved." };
     },
   );

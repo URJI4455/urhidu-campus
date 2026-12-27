@@ -19,6 +19,11 @@ import { registerProfileRoutes } from "./routes/profile.js";
 import { startWorker } from "./worker.js";
 import { storageMode } from "./storage.js";
 import { validateProductionEnvironment } from "./config.js";
+import {
+  isMaintenanceAdministrator,
+  maintenanceRequestAllowed,
+  readMaintenanceMode,
+} from "./maintenance.js";
 
 export async function buildApp() {
   validateProductionEnvironment();
@@ -71,6 +76,60 @@ export async function buildApp() {
         .code(503)
         .send({ status: "degraded", database: "unavailable" });
     }
+  });
+  app.get("/api/v1/maintenance/status", async (_req, reply) => {
+    try {
+      const maintenanceMode = await readMaintenanceMode();
+      return {
+        maintenanceMode,
+        administratorAccess: maintenanceMode
+          ? await isMaintenanceAdministrator(_req)
+          : false,
+      };
+    } catch {
+      return reply.code(503).send({
+        error: {
+          code: "MAINTENANCE_STATUS_UNAVAILABLE",
+          message: "Maintenance status could not be verified.",
+        },
+      });
+    }
+  });
+  app.addHook("onRequest", async (req, reply) => {
+    const pathname = req.url.split("?")[0] ?? "";
+    if (
+      pathname === "/healthz" ||
+      pathname === "/api/v1/maintenance/status" ||
+      req.method === "OPTIONS"
+    )
+      return;
+    let maintenanceMode: boolean;
+    try {
+      maintenanceMode = await readMaintenanceMode();
+    } catch {
+      return reply.code(503).send({
+        error: {
+          code: "MAINTENANCE_STATUS_UNAVAILABLE",
+          message: "Maintenance status could not be verified.",
+          requestId: req.id,
+        },
+      });
+    }
+    if (!maintenanceMode) return;
+    let isAdministrator = false;
+    try {
+      isAdministrator = await isMaintenanceAdministrator(req);
+    } catch {
+      isAdministrator = false;
+    }
+    if (maintenanceRequestAllowed(req.url, isAdministrator)) return;
+    return reply.code(503).send({
+      error: {
+        code: "MAINTENANCE_MODE",
+        message: "Campus is temporarily unavailable while major updates are in progress.",
+        requestId: req.id,
+      },
+    });
   });
   registerAuthRoutes(app);
   registerReferenceRoutes(app);
