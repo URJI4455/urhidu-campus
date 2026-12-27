@@ -756,6 +756,27 @@ export function registerAdminRoutes(app: FastifyInstance) {
     { preHandler: requireFounder("account.restrict") },
     async (req, reply) => {
       const b = req.body as any;
+      if (b.maintenanceMode !== undefined) {
+        if (typeof b.maintenanceMode !== "boolean")
+          return reply.code(400).send({
+            error: { code: "INVALID_SETTING", message: "Maintenance mode must be a boolean." },
+          });
+        await transaction(async (client) => {
+          await client.query(
+            "INSERT INTO platform_settings(setting_key,setting_value) VALUES('maintenance_mode','false'::jsonb) ON CONFLICT DO NOTHING",
+          );
+          const previous = await client.query(
+            "SELECT setting_value FROM platform_settings WHERE setting_key='maintenance_mode' FOR UPDATE",
+          );
+          await client.query(
+            "UPDATE platform_settings SET setting_value=$1::jsonb,updated_by=$2,updated_at=now() WHERE setting_key='maintenance_mode'",
+            [JSON.stringify(b.maintenanceMode), req.actor!.id],
+          );
+          await audit(req.actor!.id, "platform.settings_updated", "platform", undefined, undefined, undefined,
+            { maintenanceMode: { before: previous.rows[0].setting_value, after: b.maintenanceMode } }, client);
+        });
+        return { message: "Maintenance setting saved." };
+      }
       if (b.usernameCooldownDays !== undefined) {
         const days = Number(b.usernameCooldownDays);
         if (!Number.isInteger(days) || days < 0 || days > 365)

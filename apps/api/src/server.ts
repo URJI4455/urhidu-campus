@@ -19,6 +19,7 @@ import { registerProfileRoutes } from "./routes/profile.js";
 import { startWorker } from "./worker.js";
 import { storageMode } from "./storage.js";
 import { validateProductionEnvironment } from "./config.js";
+import { registerMaintenanceStatus } from "./maintenance-settings.js";
 
 export async function buildApp() {
   validateProductionEnvironment();
@@ -72,6 +73,7 @@ export async function buildApp() {
         .send({ status: "degraded", database: "unavailable" });
     }
   });
+  registerMaintenanceStatus(app);
   registerAuthRoutes(app);
   registerReferenceRoutes(app);
   registerVerificationRoutes(app);

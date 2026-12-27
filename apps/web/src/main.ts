@@ -26,6 +26,7 @@ import {
 } from "./feed-ui";
 import "./style.css";
 import { landingPage, mountLanding } from "./features/landing/LandingPage";
+import { maintenancePage } from "./features/maintenance/MaintenancePage";
 import { initializeTheme, syncThemeControls } from "./theme";
 import { landingReport, bindLandingReport } from "./landing-report";
 import { brandLockup } from "./brand";
@@ -56,6 +57,7 @@ let actor: Actor | null = null;
 let page = "home";
 let loading = false;
 let renderPending = false;
+let maintenanceMode: boolean | undefined;
 let currentReportType: string | undefined;
 let marketType = "";
 let marketCategory = "";
@@ -594,7 +596,8 @@ async function adminView() {
     const cooldown =
       d.settings.find((s: any) => s.setting_key === "username_cooldown_days")
         ?.setting_value ?? 30;
-    content = `<form id="platform-settings-form" class="form-stack"><label>Username change cooldown (days)<input type="number" name="usernameCooldownDays" min="0" max="365" value="${esc(cooldown)}" required/></label><button class="button primary">Save settings</button></form><div class="callout">Geofence configuration is stored per service, but GPS enforcement remains disabled until an approved policy defines coordinates and user consent.</div>`;
+    const maintenance = d.settings.find((s: any) => s.setting_key === "maintenance_mode")?.setting_value === true;
+    content = `<form id="maintenance-settings-form" class="form-stack"><h3>Maintenance Mode</h3><label><input type="checkbox" name="maintenanceMode" ${maintenance ? "checked" : ""}/> Maintenance Mode ON</label><p class="muted">The announcement setting is available. Server-side access restrictions are not yet implemented.</p><button class="button primary">Save maintenance setting</button></form><hr/><form id="platform-settings-form" class="form-stack"><label>Username change cooldown (days)<input type="number" name="usernameCooldownDays" min="0" max="365" value="${esc(cooldown)}" required/></label><button class="button primary">Save settings</button></form><div class="callout">Geofence configuration is stored per service, but GPS enforcement remains disabled until an approved policy defines coordinates and user consent.</div>`;
   } else if (panel === "marketplace" || panel === "lost-found") {
     const d = await api<any>(
       panel === "marketplace"
@@ -644,6 +647,15 @@ async function render() {
   try {
     const params = new URLSearchParams(location.search);
     page = params.get("page") ?? "home";
+    try {
+      const status = await api<{ maintenanceMode: boolean }>("/maintenance-status");
+      if (typeof status.maintenanceMode !== "boolean") throw new Error("Invalid status");
+      maintenanceMode = status.maintenanceMode;
+    } catch {
+      root.innerHTML = '<main class="main-content"><h1>Campus is temporarily unavailable</h1><p>We could not check the current platform status.</p><button class="button secondary" id="retry-status">Try again</button></main>';
+      root.querySelector("#retry-status")?.addEventListener("click", () => void render());
+      return;
+    }
     if (!actor) {
       try {
         await refreshCsrf();
@@ -660,6 +672,12 @@ async function render() {
       } catch {
         actor = null;
       }
+    }
+    if (maintenanceMode && !actor?.role && !(page === "signin" && !actor)) {
+      unmountLanding?.();
+      unmountLanding = undefined;
+      root.innerHTML = maintenancePage() + '<p class="maintenance-signin"><a href="/?page=signin">Administrator sign in</a></p>';
+      return;
     }
     if (!actor) {
       unmountLanding?.();
@@ -1172,6 +1190,23 @@ function bindPage() {
         });
       }),
     ),
+  );
+  root.querySelector<HTMLFormElement>("#maintenance-settings-form")?.addEventListener(
+    "submit",
+    wrapAction(async (e) => {
+      e.preventDefault();
+      const enabled = new FormData(e.currentTarget as HTMLFormElement).has("maintenanceMode");
+      if (!(await confirmDialog(
+        enabled ? "Enable maintenance announcement?" : "Disable maintenance announcement?",
+        "This saves the announcement setting. API access restrictions are not implemented yet.",
+      ))) return;
+      await api("/admin/platform-settings", {
+        method: "PATCH",
+        body: JSON.stringify({ maintenanceMode: enabled }),
+      });
+      notify("Maintenance setting saved.");
+      void render();
+    }),
   );
   root
     .querySelector<HTMLFormElement>("#platform-settings-form")
@@ -1889,6 +1924,18 @@ async function handleMagicLinks() {
   }
 }
 window.addEventListener("popstate", () => void render());
+async function refreshMaintenanceDisplay() {
+  if (loading) return;
+  try {
+    const status = await api<{ maintenanceMode: boolean }>("/maintenance-status");
+    if (typeof status.maintenanceMode === "boolean" && status.maintenanceMode !== maintenanceMode)
+      void render();
+  } catch {
+    // Keep the current display and retry on the next refresh.
+  }
+}
+window.setInterval(() => void refreshMaintenanceDisplay(), 15000);
+window.addEventListener("focus", () => void refreshMaintenanceDisplay());
 startInstallation();
 if ("serviceWorker" in navigator)
   void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
