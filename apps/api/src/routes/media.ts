@@ -159,6 +159,26 @@ export function registerMediaRoutes(app: FastifyInstance) {
           return reply.code(404).send({
             error: { code: "NOT_FOUND", message: "Image is not available." },
           });
+        if (media.parent_type === "campus_service_order") {
+          const owner = await query(
+            "SELECT 1 FROM campus_service_orders WHERE id=$1 AND student_id=$2",
+            [media.parent_id, req.actor!.id],
+          );
+          const admin = await query(
+            `SELECT 1 FROM admin_role_assignments a
+             JOIN admin_roles r ON r.id=a.role_id
+             JOIN admin_role_permissions rp ON rp.role_id=r.id
+             JOIN admin_permissions p ON p.id=rp.permission_id
+             WHERE a.user_id=$1 AND p.permission_key='reference.manage'
+               AND a.revoked_at IS NULL
+               AND (a.expires_at IS NULL OR a.expires_at>now())`,
+            [req.actor!.id],
+          );
+          if (!owner.rowCount && !admin.rowCount)
+            return reply.code(403).send({
+              error: { code:"FORBIDDEN", message:"You cannot access this uploaded order file." },
+            });
+        }
         if (media.parent_type === "marketplace_listing") {
           const p = await query(
             "SELECT 1 FROM marketplace_listings WHERE id=$1 AND status IN ('active','unavailable')",
@@ -206,7 +226,7 @@ export function registerMediaRoutes(app: FastifyInstance) {
       const image = await getObject(media.storage_key);
       reply
         .header("Cache-Control", "private, no-store")
-        .header("Content-Type", "image/webp")
+        .header("Content-Type", media.parent_type === "campus_service_order" ? media.mime_type : "image/webp")
         .header("X-Content-Type-Options", "nosniff");
       return reply.send(image);
     },

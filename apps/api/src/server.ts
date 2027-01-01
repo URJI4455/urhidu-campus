@@ -16,6 +16,7 @@ import { registerLandingRoutes } from "./routes/landing.js";
 import { registerAdminRoutes } from "./routes/admin.js";
 import { registerNotificationRoutes } from "./routes/notifications.js";
 import { registerProfileRoutes } from "./routes/profile.js";
+import { registerCampusServiceRoutes } from "./routes/campus-services.js";
 import { startWorker } from "./worker.js";
 import { storageMode } from "./storage.js";
 import { validateProductionEnvironment } from "./config.js";
@@ -39,7 +40,7 @@ export async function buildApp() {
         censor: "[REDACTED]",
       },
     },
-    bodyLimit: 6 * 1024 * 1024,
+    bodyLimit: 20 * 1024 * 1024,
     trustProxy: process.env.TRUST_PROXY === "true",
   });
   await app.register(cookie, {
@@ -57,7 +58,7 @@ export async function buildApp() {
   await app.register(helmet, { contentSecurityPolicy: false });
   await app.register(rateLimit, { max: 120, timeWindow: "1 minute" });
   await app.register(multipart, {
-    limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 10 },
+    limits: { fileSize: 10 * 1024 * 1024, files: 2, fields: 30 },
   });
   app.get("/healthz", async (_req, reply) => {
     try {
@@ -85,6 +86,7 @@ export async function buildApp() {
   registerLandingRoutes(app);
   registerNotificationRoutes(app);
   registerProfileRoutes(app);
+  registerCampusServiceRoutes(app);
   app.setNotFoundHandler((req, reply) =>
     reply.code(404).send({
       error: {
