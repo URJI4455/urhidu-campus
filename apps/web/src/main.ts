@@ -691,10 +691,12 @@ async function adminView() {
       <label>Category<select name="category"><option value="barbershop">Barbershop</option><option value="printing">Printing</option></select></label>
       <label>Location<input name="location"/></label><label class="span-2">Description<textarea name="description" maxlength="1000"></textarea></label>
       <label>Business hours<input name="hours"/></label><label>Contact<input name="contact"/></label>
-      <label class="span-2"><input type="checkbox" name="published"/> Published</label>
+      <label class="span-2"><input type="checkbox" name="published" checked/> Published</label>
       <label class="span-2"><input type="checkbox" name="directoryVisible"/> Directory visible</label>
       <button class="button primary span-2">Save business profile</button></form>
-      <h3>Published profiles & prices</h3>${d.businesses.map((b:any)=>`<article class="admin-row"><div><strong>${esc(b.name)}</strong><p>${esc(b.category)} · ${esc(b.location||"No location")} · ${b.published?"Published":"Hidden"} · ${b.directory_visible?"Directory":"Direct link only"}</p>
+      <p id="service-save-feedback" role="status" aria-live="polite"></p>
+      <h3>Business profiles & prices</h3>${d.businesses.map((b:any)=>`<article class="admin-row"><div><strong>${esc(b.name)}</strong><p>${esc(b.category)} · ${esc(b.location||"No location")} · ${b.published?"Published":"Hidden"} · ${b.directory_visible?"Directory":"Direct link only"}</p>
+      <p><strong>Direct link:</strong> <a href="/?page=business-profile&slug=${encodeURIComponent(b.slug)}" target="_blank">campus.urhidu.com/?page=business-profile&amp;slug=${esc(b.slug)}</a></p>
       <form class="form-grid service-price-form" data-business-id="${esc(b.id)}"><label>Service name<input name="name" required/></label><label>Price (hundredths)<input name="priceHundredths" type="number" min="0" step="1" required/></label><button class="button secondary">Add price</button></form></div></article>`).join("")}
       <h3>Submitted orders</h3><div class="table-wrap"><table><thead><tr><th>Reference</th><th>Student</th><th>Business</th><th>Payment</th><th>Collection / delivery</th><th>Action</th></tr></thead><tbody>${d.orders.map((o:any)=>`<tr><td>${esc(o.order_reference)}</td><td>${esc(o.student_snapshot?.fullName||"Student")}</td><td>${esc(o.business_snapshot?.name||"Business")}</td><td>${esc(o.payment_status)}</td><td>${esc(o.collection_id||o.delivery_id||"—")}</td><td><select data-order-payment="${esc(o.id)}"><option value="pending" ${o.payment_status==="pending"?"selected":""}>Pending</option><option value="verified" ${o.payment_status==="verified"?"selected":""}>Verified</option><option value="rejected" ${o.payment_status==="rejected"?"selected":""}>Rejected</option></select></td></tr>`).join("")}</tbody></table></div>
       <h3>Barbershop settlements</h3><form id="settlement-form" class="form-grid"><label>Business<select name="businessId">${d.businesses.filter((b:any)=>b.category==="barbershop").map((b:any)=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("")}</select></label><label>Settlement day<input name="settlementDay" type="date" required/></label><label class="span-2">Transfer reference<input name="transferReference" required/></label><button class="button primary span-2">Record settlement</button></form>${d.settlements.map((s:any)=>`<div class="history-row"><div><strong>${esc(s.name)} · ${esc(s.settlement_day)}</strong><p>${(Number(s.advance_hundredths)/100).toFixed(2)} ETB · ${esc(s.transfer_reference)}</p></div></div>`).join("")}`;
@@ -1001,12 +1003,20 @@ function bindPage() {
     businessForm?.addEventListener("submit",wrapAction(async e=>{
       e.preventDefault();
       const fd=new FormData(e.currentTarget as HTMLFormElement);
-      await api("/admin/services/businesses",{method:"POST",body:JSON.stringify({
+      const saved=await api<any>("/admin/services/businesses",{method:"POST",body:JSON.stringify({
         name:fd.get("name"),slug:fd.get("slug"),category:fd.get("category"),location:fd.get("location"),
         description:fd.get("description"),hours:fd.get("hours"),contact:fd.get("contact"),
         published:fd.get("published")==="on",directoryVisible:fd.get("directoryVisible")==="on"
       })});
-      notify("Business profile saved.","success"); void render();
+      const b=saved.business;
+      const feedback=root.querySelector<HTMLElement>("#service-save-feedback");
+      if (feedback) {
+        feedback.textContent=b.published
+          ? `Published successfully: ${b.name}. Direct link: /?page=business-profile&slug=${b.slug}`
+          : `Saved ${b.name} as hidden. Enable Published and save again to make it public.`;
+      }
+      notify(b.published?"Business published successfully.":"Business saved as hidden.","success");
+      void render();
     }));
     root.querySelectorAll<HTMLFormElement>(".service-price-form").forEach(form=>{
       form.addEventListener("submit",wrapAction(async e=>{

@@ -79,6 +79,7 @@ export function registerCampusServiceRoutes(app: FastifyInstance) {
        GROUP BY b.id ORDER BY b.name`,
       [category],
     );
+    reply.header("Cache-Control", "no-store");
     return { businesses: rows };
   });
 
@@ -94,6 +95,7 @@ export function registerCampusServiceRoutes(app: FastifyInstance) {
       [slug],
     );
     if (!rows[0]) return bad(reply, "NOT_FOUND", "Business profile not found.", 404);
+    reply.header("Cache-Control", "no-store");
     return { business: rows[0] };
   });
 
