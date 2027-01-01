@@ -59,7 +59,6 @@ let actor: Actor | null = null;
 let page = "home";
 let loading = false;
 let renderPending = false;
-let maintenanceMode: boolean | undefined;
 let currentReportType: string | undefined;
 let marketType = "";
 let marketCategory = "";
@@ -73,7 +72,30 @@ let lfQuery = "";
 let searchVersion = 0;
 let appealTargets: any[] = [];
 let unmountLanding: (() => void) | undefined;
+let maintenanceState: "unknown" | "off" | "on" = "unknown";
+let maintenanceAdminAccess = false;
 initializeTheme();
+
+async function refreshMaintenanceStatus() {
+  try {
+    const status = await api<{
+      maintenanceMode: boolean;
+      administratorAccess: boolean;
+    }>("/maintenance/status");
+    const nextState = status.maintenanceMode ? "on" : "off";
+    const changed =
+      nextState !== maintenanceState ||
+      status.administratorAccess !== maintenanceAdminAccess;
+    maintenanceState = nextState;
+    maintenanceAdminAccess = status.administratorAccess;
+    return changed;
+  } catch {
+    const changed = maintenanceState !== "unknown";
+    maintenanceState = "unknown";
+    maintenanceAdminAccess = false;
+    return changed;
+  }
+}
 function setPage(value: string) {
   searchVersion++;
   if (value.startsWith("/")) {
@@ -165,6 +187,9 @@ function empty(title: string, body: string) {
 function authView() {
   return `${heading("WELCOME TO CAMPUS", "Find it. Share it. Pass it on.", "A student marketplace and Lost & Found for verified Haramaya University students.")}
   <section class="auth-grid"><div class="auth-aside"><div class="auth-brand" aria-label="URHIDU Campus">${brandLockup()}</div><h2>One campus community.</h2><p>Discover items, borrow what you need, and help a lost item find its way home.</p><div class="pill-row"><span>Marketplace</span><span>Lost & Found</span><span>Verified students</span></div></div><div class="panel auth-panel"><div class="tabs"><button class="tab active" data-auth-tab="login">Sign in</button><button class="tab" data-auth-tab="register">Create account</button></div><div id="auth-form"></div></div></section>`;
+}
+function adminAuthView() {
+  return `${heading("ADMINISTRATOR ACCESS", "Sign in to Campus", "Use the existing administrator account and complete MFA verification.")}<section class="panel auth-panel narrow"><div id="auth-form"></div></section>`;
 }
 function renderAuthForm(mode: "login" | "register" = "login") {
   const host = root.querySelector<HTMLDivElement>("#auth-form");
@@ -678,8 +703,21 @@ async function adminView() {
     const cooldown =
       d.settings.find((s: any) => s.setting_key === "username_cooldown_days")
         ?.setting_value ?? 30;
-    const maintenance = d.settings.find((s: any) => s.setting_key === "maintenance_mode")?.setting_value === true;
-    content = `<form id="maintenance-settings-form" class="form-stack"><h3>Maintenance Mode</h3><label><input type="checkbox" name="maintenanceMode" ${maintenance ? "checked" : ""}/> Maintenance Mode ON</label><p class="muted">The announcement setting is available. Server-side access restrictions are not yet implemented.</p><button class="button primary">Save maintenance setting</button></form><hr/><form id="platform-settings-form" class="form-stack"><label>Username change cooldown (days)<input type="number" name="usernameCooldownDays" min="0" max="365" value="${esc(cooldown)}" required/></label><button class="button primary">Save settings</button></form><div class="callout">Geofence configuration is stored per service, but GPS enforcement remains disabled until an approved policy defines coordinates and user consent.</div>`;
+    const maintenanceSetting =
+      d.settings.find((s: any) => s.setting_key === "maintenance_mode")
+        ?.setting_value ?? false;
+    const maintenanceOn = maintenanceSetting === true;
+    content = `<form id="platform-settings-form" class="form-stack">
+      <section class="panel form-stack">
+        <h3>Maintenance Mode</h3>
+        <p class="muted" id="maintenance-status">Status: <strong>${maintenanceOn ? "Enabled" : "Disabled"}</strong></p>
+        <p class="muted">Public access: <strong>${maintenanceOn ? "Restricted" : "Available"}</strong><br/>Administrator access: <strong>Available</strong></p>
+        <label><input type="checkbox" name="maintenanceMode" ${maintenanceOn ? "checked" : ""}/> ${maintenanceOn ? "Maintenance Mode is enabled" : "Enable Maintenance Mode"}</label>
+        <small class="muted">When ON, public and ordinary account access is replaced by the Major Updates announcement. Authorized administrators retain access.</small>
+      </section>
+      <label>Username change cooldown (days)<input type="number" name="usernameCooldownDays" min="0" max="365" value="${esc(cooldown)}" required/></label>
+      <button class="button primary">Save settings</button>
+    </form><div class="callout">Geofence configuration is stored per service, but GPS enforcement remains disabled until an approved policy defines coordinates and user consent.</div>`;
   } else if (panel === "marketplace" || panel === "lost-found") {
     const d = await api<any>(
       panel === "marketplace"
@@ -706,6 +744,7 @@ async function adminView() {
     content = `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Reason</th></tr></thead><tbody>${d.entries.map((e: any) => `<tr><td>${new Date(e.created_at).toLocaleString()}</td><td>${esc(e.actor ?? "System")}</td><td>${esc(e.action)}</td><td>${esc(e.target_type)} ${esc(e.target_id)}</td><td>${esc(e.reason_code ?? "—")}</td></tr>`).join("")}</tbody></table></div>`;
   }
   return `${heading("ADMINISTRATION", "Campus dashboard", "Sensitive actions are permission-checked and recorded.")}
+    <div class="button-row"><button class="button secondary" data-page="landing-preview">Preview public landing</button><button class="button secondary" data-page="auth-preview-login">Preview public login</button><button class="button secondary" data-page="auth-preview-register">Preview registration</button></div>
     <div class="admin-layout"><aside class="admin-sidebar" aria-label="Administrator navigation">${menu.map(([id, label]) => `<button data-admin-panel="${id}" class="${panel === id ? "selected" : ""}">${esc(label)}</button>`).join("")}</aside><section class="panel admin-main"><h2>${esc(menu.find(([id]) => id === panel)?.[1] ?? "Overview")}</h2>${content}</section></div>`;
 }
 async function mfaView(setup: boolean) {
@@ -729,13 +768,36 @@ async function render() {
   try {
     const params = new URLSearchParams(location.search);
     page = params.get("page") ?? "home";
-    try {
-      const status = await api<{ maintenanceMode: boolean }>("/maintenance-status");
-      if (typeof status.maintenanceMode !== "boolean") throw new Error("Invalid status");
-      maintenanceMode = status.maintenanceMode;
-    } catch {
-      root.innerHTML = '<main class="main-content"><h1>Campus is temporarily unavailable</h1><p>We could not check the current platform status.</p><button class="button secondary" id="retry-status">Try again</button></main>';
-      root.querySelector("#retry-status")?.addEventListener("click", () => void render());
+    await refreshMaintenanceStatus();
+    if (maintenanceState === "unknown") {
+      unmountLanding?.();
+      unmountLanding = undefined;
+      root.innerHTML = maintenancePage();
+      return;
+    }
+    if (
+      maintenanceState === "on" &&
+      !maintenanceAdminAccess &&
+      !(
+        (page === "admin-login" && !actor) ||
+        ["mfa", "mfa-setup"].includes(page)
+      )
+    ) {
+      unmountLanding?.();
+      unmountLanding = undefined;
+      root.innerHTML = maintenancePage();
+      return;
+    }
+    if (
+      maintenanceState === "on" &&
+      !maintenanceAdminAccess &&
+      !actor &&
+      page === "admin-login"
+    ) {
+      unmountLanding?.();
+      unmountLanding = undefined;
+      shell(adminAuthView());
+      renderAuthForm("login");
       return;
     }
     if (!actor) {
@@ -754,12 +816,6 @@ async function render() {
       } catch {
         actor = null;
       }
-    }
-    if (maintenanceMode && !actor?.role && !(page === "signin" && !actor)) {
-      unmountLanding?.();
-      unmountLanding = undefined;
-      root.innerHTML = maintenancePage() + '<p class="maintenance-signin"><a href="/?page=signin">Administrator sign in</a></p>';
-      return;
     }
     if (!actor) {
       unmountLanding?.();
@@ -798,6 +854,37 @@ async function render() {
     }
     unmountLanding?.();
     unmountLanding = undefined;
+    if (
+      maintenanceState === "on" &&
+      maintenanceAdminAccess &&
+      page === "landing-preview"
+    ) {
+      root.innerHTML = landingPage();
+      syncThemeControls();
+      unmountLanding = mountLanding(root, (url) => {
+        history.pushState(null, "", url);
+        void render();
+      });
+      return;
+    }
+    if (
+      maintenanceState === "on" &&
+      maintenanceAdminAccess &&
+      page === "auth-preview-login"
+    ) {
+      shell(authView());
+      renderAuthForm("login");
+      return;
+    }
+    if (
+      maintenanceState === "on" &&
+      maintenanceAdminAccess &&
+      page === "auth-preview-register"
+    ) {
+      shell(authView());
+      renderAuthForm("register");
+      return;
+    }
     if (page === "signin") page = "home";
     if (
       !actor.role &&
@@ -822,6 +909,10 @@ async function render() {
     if (
       ![
         "home",
+        "admin-login",
+        "landing-preview",
+        "auth-preview-login",
+        "auth-preview-register",
         "marketplace",
         "lost-found",
         "notifications",
@@ -1366,18 +1457,38 @@ function bindPage() {
     .querySelector<HTMLFormElement>("#platform-settings-form")
     ?.addEventListener(
       "submit",
-      wrapAction((e) => {
+      wrapAction(async (e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget as HTMLFormElement);
-        return api("/admin/platform-settings", {
+        const maintenanceMode = f.has("maintenanceMode");
+        const statusText = root.querySelector<HTMLElement>(
+          "#maintenance-status",
+        )?.textContent;
+        const currentlyOn =
+          statusText?.includes("ON") === true ||
+          statusText?.includes("Enabled") === true;
+        if (maintenanceMode !== currentlyOn) {
+          const confirmed = await confirmDialog(
+            maintenanceMode
+              ? "Enable Maintenance Mode?"
+              : "Disable Maintenance Mode?",
+            maintenanceMode
+              ? "Campus will immediately show the Major Updates announcement to public visitors and ordinary accounts."
+              : "Campus will immediately reopen to public visitors and ordinary accounts.",
+            maintenanceMode,
+          );
+          if (!confirmed) return;
+        }
+        await api("/admin/platform-settings", {
           method: "PATCH",
           body: JSON.stringify({
             usernameCooldownDays: Number(f.get("usernameCooldownDays")),
+            maintenanceMode,
           }),
-        }).then(() => {
-          notify("Platform settings saved.");
-          void render();
         });
+        notify("Platform settings saved.");
+        await refreshMaintenanceStatus();
+        void render();
       }),
     );
   root.querySelectorAll<HTMLElement>("[data-hold-review]").forEach((x) =>
@@ -2078,20 +2189,13 @@ async function handleMagicLinks() {
   }
 }
 window.addEventListener("popstate", () => void render());
-async function refreshMaintenanceDisplay() {
-  if (loading) return;
-  try {
-    const status = await api<{ maintenanceMode: boolean }>("/maintenance-status");
-    if (typeof status.maintenanceMode === "boolean" && status.maintenanceMode !== maintenanceMode)
-      void render();
-  } catch {
-    // Keep the current display and retry on the next refresh.
-  }
-}
-window.setInterval(() => void refreshMaintenanceDisplay(), 15000);
-window.addEventListener("focus", () => void refreshMaintenanceDisplay());
 startInstallation();
 if ("serviceWorker" in navigator)
   void navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+window.setInterval(() => {
+  void refreshMaintenanceStatus().then((changed) => {
+    if (changed) void render();
+  });
+}, 15_000);
 await handleMagicLinks();
 if (!new URLSearchParams(location.search).has("reset")) await render();
