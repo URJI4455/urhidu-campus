@@ -18,14 +18,14 @@ const groups: { title: string; entries: Entry[] }[] = [
       {
         id: "profile",
         title: "Profile",
-        icon: "◉",
+        icon: "person-circle",
         description: "View and edit your profile and username",
         kind: "section",
       },
       {
         id: "verification",
         title: "Verification status",
-        icon: "✓",
+        icon: "patch-check",
         kind: "section",
       },
     ],
@@ -33,13 +33,23 @@ const groups: { title: string; entries: Entry[] }[] = [
   {
     title: "Account & Security",
     entries: [
-      { id: "password", title: "Change password", icon: "▣", kind: "section" },
-      { id: "username", title: "Username", icon: "@", kind: "section" },
-      { id: "sessions", title: "Active sessions", icon: "▤", kind: "section" },
+      {
+        id: "password",
+        title: "Change password",
+        icon: "key",
+        kind: "section",
+      },
+      { id: "username", title: "Username", icon: "at", kind: "section" },
+      {
+        id: "sessions",
+        title: "Active sessions",
+        icon: "devices",
+        kind: "section",
+      },
       {
         id: "delete-account",
         title: "Delete account",
-        icon: "−",
+        icon: "person-x",
         kind: "page",
       },
     ],
@@ -47,11 +57,16 @@ const groups: { title: string; entries: Entry[] }[] = [
   {
     title: "Activity & Safety",
     entries: [
-      { id: "my-activity", title: "My activity", icon: "▥", kind: "page" },
+      {
+        id: "my-activity",
+        title: "My activity",
+        icon: "activity",
+        kind: "page",
+      },
       {
         id: "restrictions",
         title: "Restrictions & appeals",
-        icon: "⚑",
+        icon: "flag",
         kind: "section",
       },
     ],
@@ -59,18 +74,24 @@ const groups: { title: string; entries: Entry[] }[] = [
   {
     title: "Preferences",
     entries: [
-      { id: "theme", title: "Appearance", icon: "◐", description: "Choose the platform theme", kind: "section" },
+      {
+        id: "theme",
+        title: "Appearance",
+        icon: "moon-stars",
+        description: "Choose the platform theme",
+        kind: "section",
+      },
       {
         id: "notifications",
         title: "Notifications",
-        icon: "♧",
+        icon: "bell",
         description: "View notices and email preferences",
         kind: "section",
       },
       {
         id: "installation",
         title: "App installation",
-        icon: "⇩",
+        icon: "download",
         kind: "section",
         install: true,
       },
@@ -82,7 +103,7 @@ const groups: { title: string; entries: Entry[] }[] = [
       {
         id: "help",
         title: "Help Center",
-        icon: "?",
+        icon: "question-circle",
         description: "Browse guides and frequently asked questions",
         kind: "page",
       },
@@ -98,13 +119,16 @@ export function accountNavigation(): string {
           .map(
             (entry) =>
               `<a class="account-nav-row" href="/?page=${entry.kind === "page" ? entry.id : "account&section=" + entry.id}" ${entry.kind === "section" ? `data-account-section="${entry.id}"` : `data-account-destination="${entry.id}"`} ${entry.install ? "data-install-nav" : ""}>
-        <span class="account-nav-icon" aria-hidden="true">${entry.icon}</span>
+        <span class="account-nav-icon" aria-hidden="true"><i class="bi bi-${entry.icon}"></i></span>
         <span class="account-nav-label"><strong>${entry.title}</strong>${entry.description ? `<small>${entry.description}</small>` : ""}</span>
         <span aria-hidden="true" class="account-nav-arrow">›</span></a>`,
           )
           .join("")}</div></section>`,
     )
-    .join("")}</nav>`;
+    .join("")}<section class="account-nav-group account-nav-session"><div class="account-nav-list"><button class="account-nav-row account-signout" type="button" data-account-signout>
+        <span class="account-nav-icon" aria-hidden="true"><i class="bi bi-box-arrow-right"></i></span>
+        <span class="account-nav-label"><strong>Sign out</strong></span>
+        <span aria-hidden="true" class="account-nav-arrow">›</span></button></div></section></nav>`;
 }
 
 export function organizeAccountNavigation(
@@ -113,6 +137,7 @@ export function organizeAccountNavigation(
   navigateSection: (id: string) => void,
   navigatePage: (id: string) => void,
   identity?: { username: string; verified: boolean },
+  signOut?: () => void,
 ) {
   const grid = root.querySelector<HTMLElement>(".account-grid");
   const profile = grid?.querySelector<HTMLElement>(
@@ -153,7 +178,9 @@ export function organizeAccountNavigation(
   };
   const appearance = document.createElement("section");
   appearance.className = "panel account-panel";
-  appearance.innerHTML = "<h2>Appearance</h2><p>Choose the theme for Campus on this browser.</p>" + themeControl();
+  appearance.innerHTML =
+    "<h2>Appearance</h2><p>Choose the theme for Campus on this browser.</p>" +
+    themeControl();
   destinations.theme = appearance;
   if (identity && panels[0]) {
     const title = panels[0].querySelector("h2");
@@ -228,6 +255,9 @@ export function organizeAccountNavigation(
           navigatePage(el.dataset.accountDestination!);
         }),
       );
+    container
+      .querySelector<HTMLElement>("[data-account-signout]")
+      ?.addEventListener("click", () => signOut?.());
   }
   grid.replaceWith(container);
   syncThemeControls();

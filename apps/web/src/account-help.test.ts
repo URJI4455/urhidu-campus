@@ -38,6 +38,15 @@ describe("account navigation", () => {
       .click();
     expect(section).toHaveBeenCalledWith("verification");
     expect(accountNavigation()).not.toContain("Contact Support");
+    expect(rows.at(-1)?.textContent).toContain("Sign out");
+  });
+
+  it("runs the sign out action from the final account row", () => {
+    const root = fixture();
+    const signOut = vi.fn();
+    organizeAccountNavigation(root, null, vi.fn(), vi.fn(), undefined, signOut);
+    root.querySelector<HTMLElement>("[data-account-signout]")!.click();
+    expect(signOut).toHaveBeenCalledOnce();
   });
 
   it.each([

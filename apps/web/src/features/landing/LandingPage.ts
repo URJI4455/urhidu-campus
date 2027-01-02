@@ -10,27 +10,20 @@ import {
 } from "./analytics/landingAnalytics";
 import "./landing.css";
 
-const paths: Record<string, string> = {
-  electronics:
-    '<rect x="4" y="4" width="20" height="15" rx="2"/><path d="M9 24h10M14 19v5"/>',
-  fashion: '<path d="M9 5l-6 4 3 6 4-2v11h8V13l4 2 3-6-6-4c-2 4-8 4-10 0z"/>',
-  beauty:
-    '<rect x="7" y="10" width="14" height="15" rx="3"/><path d="M11 10V6h6v4M10 4h8"/>',
-  books:
-    '<path d="M14 7c-3-3-7-3-11-2v17c5-1 8-1 11 2 3-3 6-3 11-2V5c-4-1-8-1-11 2v17"/>',
-  home: '<path d="M3 13l11-9 11 9M6 12v12h16V12M11 24v-8h6v8"/>',
-  everyday: '<path d="M5 10h18l-2 14H7zM10 10V7a4 4 0 018 0v3"/>',
-  lost: '<circle cx="12" cy="12" r="7"/><path d="M17 17l7 7"/>',
+const icons: Record<string, string> = {
+  electronics: "laptop",
+  fashion: "bag",
+  beauty: "stars",
+  books: "book",
+  home: "house",
+  everyday: "basket2",
+  lost: "search",
 };
 function icon(name: string) {
-  return (
-    '<svg class="landing-icon" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    (paths[name] ?? "") +
-    "</svg>"
-  );
+  return `<i class="landing-icon bi bi-${icons[name] ?? "grid"}" aria-hidden="true"></i>`;
 }
 function brand() {
-  return '<span class="brand">' + brandLockup() + '</span>';
+  return '<span class="brand">' + brandLockup() + "</span>";
 }
 function action(
   label: string,
@@ -63,7 +56,7 @@ export function landingPage() {
     action("Get Started", "get_started", "/?page=register") +
     "</div></header>" +
     '<main id="main">' +
-    '<section class="lp-hero lp-wrap"><div class="lp-hero-copy"><p class="lp-kicker">HARAMAYA UNIVERSITY STUDENT PLATFORM</p>' +
+    '<section class="lp-hero lp-wrap"><div class="lp-hero-copy"><p class="lp-kicker">A STUDENT COMMUNITY PLATFORM</p>' +
     "<h1>Your campus. Your community. One place.</h1><p>Discover products, buy and sell with fellow students, and find or report lost belongings — all through Campus.</p>" +
     '<div class="lp-actions">' +
     action("Explore Campus", "explore", "#services") +
@@ -74,10 +67,10 @@ export function landingPage() {
       "lp-button lp-secondary",
     ) +
     "</div></div>" +
-    '<figure class="lp-photo"><img src="/landing/haramaya-gate-1024.webp" srcset="/landing/haramaya-gate-640.webp 640w, /landing/haramaya-gate-1024.webp 1024w" sizes="(max-width: 680px) 100vw, 50vw" alt="Main gate of Haramaya University" width="1024" height="768" fetchpriority="high"><figcaption>Haramaya University <a href="https://commons.wikimedia.org/wiki/File:Haramaya_gate.jpg"></a> <a href="https://creativecommons.org/licenses/by-sa/4.0/"></a> </figcaption></figure></section>' +
+    '<aside class="lp-hero-preview" aria-label="Campus services preview"><div class="lp-preview-header"><span class="lp-preview-dot"></span><span>Campus</span><span class="lp-preview-context">Your community</span></div><div class="lp-preview-greeting"><small>EXPLORE YOUR CAMPUS</small><strong>What do you need today?</strong></div><div class="lp-preview-row"><span><i class="bi bi-shop" aria-hidden="true"></i></span><div><b>Marketplace</b><small>Buy, sell and borrow</small></div><i class="bi bi-arrow-up-right" aria-hidden="true"></i></div><div class="lp-preview-row"><span><i class="bi bi-search" aria-hidden="true"></i></span><div><b>Lost &amp; Found</b><small>Help an item get home</small></div><i class="bi bi-arrow-up-right" aria-hidden="true"></i></div><div class="lp-preview-footer"><i class="bi bi-shield-check" aria-hidden="true"></i> A trusted student community</div></aside></section>' +
     '<section class="lp-section lp-wrap" id="services"><p class="lp-kicker">CAMPUS SERVICES</p><h2>Two ways to connect.</h2><div class="lp-service-grid">' +
-    '<article class="lp-card"><img class="lp-service-art" src="/landing/marketplace.svg" width="320" height="120" alt="" loading="lazy"><h3>Marketplace</h3><p>Discover products, buy and sell items, and find what you need within your student community.</p></article>' +
-    '<article class="lp-card"><img class="lp-service-art" src="/landing/lost-found.svg" width="320" height="120" alt="" loading="lazy"><h3>Lost &amp; Found</h3><p>Report missing belongings and help fellow students recover their items.</p></article></div></section>' +
+    '<article class="lp-card"><div class="lp-service-art" aria-hidden="true"><i class="bi bi-shop"></i></div><h3>Marketplace</h3><p>Discover products, buy and sell items, and find what you need within your student community.</p></article>' +
+    '<article class="lp-card"><div class="lp-service-art" aria-hidden="true"><i class="bi bi-search"></i></div><h3>Lost &amp; Found</h3><p>Report missing belongings and help fellow students recover their items.</p></article></div></section>' +
     '<section class="lp-section lp-tint" id="categories"><div class="lp-wrap"><p class="lp-kicker">WHAT CAN YOU SELL?</p><h2>Almost anything useful for campus life.</h2><div class="lp-category-grid">' +
     categories
       .map(
@@ -93,7 +86,7 @@ export function landingPage() {
       .join("") +
     "</div></div></section>" +
     '<section class="lp-section lp-wrap" id="how-it-works"><p class="lp-kicker">HOW IT WORKS</p><h2>Getting started is simple.</h2>' +
-    '<div class="lp-steps"><svg viewBox="0 0 900 48" preserveAspectRatio="none" aria-hidden="true"><path d="M0 25 C130 0 190 48 300 25 S480 2 600 25 S780 48 900 25" fill="none" stroke="currentColor" stroke-width="2"/></svg>' +
+    '<div class="lp-steps">' +
     ["Create an account.", "Verify your student status.", "Start using Campus."]
       .map(
         (s, i) =>

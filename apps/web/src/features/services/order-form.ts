@@ -58,7 +58,7 @@ export function mountServiceOrder(
   const isPrinting = business.category === "printing";
   host.innerHTML = `<form class="service-order form-stack">
     <header class="service-order-banner">
-      <span class="service-order-icon" aria-hidden="true">${isPrinting ? "▧" : "✂"}</span>
+      <span class="service-order-icon" aria-hidden="true"><i class="bi bi-${isPrinting ? "printer" : "scissors"}"></i></span>
       <div><p class="eyebrow">${isPrinting ? "PRINTING" : "BARBERSHOP"}</p><h2 class="service-order-business-name"></h2>
       <p class="service-order-tagline"></p></div>
       <span class="service-provider-badge">${isPrinting ? "Campus provider" : "Appointments available"}</span>
@@ -270,7 +270,7 @@ export function mountServiceOrder(
       const row = document.createElement("div");
       const term = document.createElement("dt");
       const value = document.createElement("dd");
-      term.textContent = name;
+      term.textContent = `${name}: `;
       value.textContent = `${(amount / 100).toFixed(2)} ETB`;
       row.append(term, value);
       quoteLines.append(row);
@@ -341,8 +341,8 @@ export function mountServiceOrder(
         ["Color cover", covers * 2000],
         ["Binding", binding ? 5000 : 0],
         ["Delivery", delivery ? 900 : 0],
-        ["Calculated total", minimum],
-        ["Upfront payment", upfrontMinimum],
+        ["Estimated total", minimum],
+        ["Estimated 50% upfront", upfrontMinimum],
         ["Remaining balance", minimum - upfrontMinimum],
       ],
       "Final amounts are confirmed when the order is submitted.",

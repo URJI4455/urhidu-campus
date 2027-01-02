@@ -16,8 +16,8 @@ export const categories = [
 ] as const;
 export const faqs = [
   [
-    "Is Campus only for Haramaya University students?",
-    "Campus is for Haramaya University students. You can create an account before verification; Marketplace and Lost & Found require verified student access.",
+    "Who can use Campus?",
+    "Campus is for students at participating institutions. You can create an account before verification; Marketplace and Lost & Found require verified student access.",
   ],
   [
     "How do I create a Campus account?",
@@ -25,7 +25,7 @@ export const faqs = [
   ],
   [
     "Why do I need student verification?",
-    "Student verification confirms your Haramaya University student details before you access Marketplace and Lost & Found.",
+    "Student verification confirms your institution and student details before you access community services.",
   ],
   [
     "How long does student verification take?",

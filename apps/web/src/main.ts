@@ -35,6 +35,7 @@ import { maintenancePage } from "./features/maintenance/MaintenancePage";
 import { initializeTheme, syncThemeControls } from "./theme";
 import { landingReport, bindLandingReport } from "./landing-report";
 import { brandLockup } from "./brand";
+import { mountSmartControls } from "./shared/ux/controls";
 import {
   clearServiceOrderIdempotencyKey,
   mountServiceOrder,
@@ -124,17 +125,17 @@ function setPage(value: string) {
 }
 function nav() {
   const items = [
-    ["home", "Home", "⌂"],
-    ["marketplace", "Marketplace", "▣"],
-    ["lost-found", "Lost & Found", "⌕"],
-    ["notifications", "Notifications", "♧"],
-    ["account", "Account", "◉"],
+    ["home", "Home", "house-door"],
+    ["marketplace", "Marketplace", "shop"],
+    ["lost-found", "Lost & Found", "search"],
+    ["notifications", "Notifications", "bell"],
+    ["account", "Account", "person-circle"],
   ];
-  return `<nav class="bottom-nav" aria-label="Main navigation">${items.map(([id, label, icon]) => `<button class="nav-item ${page === id ? "active" : ""}" data-page="${id}" aria-current="${page === id ? "page" : "false"}"><span aria-hidden="true">${icon}</span><small>${label}</small></button>`).join("")}</nav>`;
+  return `<nav class="app-nav" aria-label="Main navigation">${items.map(([id, label, icon]) => `<button class="nav-item ${page === id ? "active" : ""}" data-page="${id}" aria-current="${page === id ? "page" : "false"}"><i class="bi bi-${icon}" aria-hidden="true"></i><span>${label}</span></button>`).join("")}</nav>`;
 }
 function shell(content: string) {
-  root.innerHTML = `${import.meta.env.DEV ? '<div class="dev-banner">Local demo environment — seed records are synthetic and not official HU data.</div>' : ""}<header class="topbar"><a class="brand" href="/?page=home" data-page="home">${brandLockup()}</a><div class="top-actions">${actor ? `${actor.role ? `<button class="text-button" data-page="admin">Admin</button>` : ""}<span class="user-chip">@${esc(actor.username)}</span><button class="text-button" id="signout">Sign out</button>` : `<a href="#signin" data-page="signin">Sign in</a>`}</div></header>
-  ${actor && actor.verificationStatus !== "verified" && page !== "account" && !actor.role ? `<div class="verification-banner" role="status"><span>${actor.verificationStatus === "pending" ? "Your student verification is awaiting review." : actor.verificationStatus === "info_requested" ? "The verification team requested more information." : actor.verificationStatus === "identity_conflict" ? "Your verification needs an identity review." : "Complete student verification to unlock Campus services."}</span><button class="button secondary" data-page="account" data-section="verification">${actor.verificationStatus === "info_requested" ? "Review request" : actor.verificationStatus === "unverified" ? "Complete verification" : "Check status"}</button></div>` : ""}<main id="main" class="main-content">${content}</main>${actor ? nav() : ""}`;
+  root.innerHTML = `${import.meta.env.DEV ? '<div class="dev-banner">Local demo environment — seed records are synthetic and not official institution data.</div>' : ""}<header class="topbar"><a class="brand" href="/?page=home" data-page="home">${brandLockup()}</a>${actor ? nav() : ""}<div class="top-actions">${actor ? `${actor.role ? `<button class="text-button" data-page="admin">Admin</button>` : ""}<span class="user-chip">@${esc(actor.username)}</span><button class="text-button" id="signout">Sign out</button>` : `<a href="#signin" data-page="signin">Sign in</a>`}</div></header>
+  ${actor && actor.verificationStatus !== "verified" && page !== "account" && !actor.role ? `<div class="verification-banner" role="status"><span>${actor.verificationStatus === "pending" ? "Your student verification is awaiting review." : actor.verificationStatus === "info_requested" ? "The verification team requested more information." : actor.verificationStatus === "identity_conflict" ? "Your verification needs an identity review." : "Complete student verification to unlock Campus services."}</span><button class="button secondary" data-page="account" data-section="verification">${actor.verificationStatus === "info_requested" ? "Review request" : actor.verificationStatus === "unverified" ? "Complete verification" : "Check status"}</button></div>` : ""}<main id="main" class="main-content">${content}</main>`;
   bindBusinessPhotos(root);
   const installSlot = installationSlot(page, Boolean(actor));
   if (installSlot) {
@@ -181,6 +182,7 @@ function shell(content: string) {
   bindImageFallbacks(root);
   bindPasswordVisibility(root);
   prepareForms(root);
+  mountSmartControls(root);
   const context =
     actor && feedbackIntegrationReady
       ? feedbackContext(
@@ -198,10 +200,10 @@ function heading(kicker: string, title: string, description: string = "") {
   return `<div class="page-heading"><p class="eyebrow">${esc(kicker)}</p><h1>${esc(title)}</h1>${description ? `<p>${esc(description)}</p>` : ""}</div>`;
 }
 function empty(title: string, body: string) {
-  return `<div class="empty"><div class="empty-icon" aria-hidden="true">✦</div><h2>${esc(title)}</h2><p>${esc(body)}</p></div>`;
+  return `<div class="empty"><div class="empty-icon" aria-hidden="true"><i class="bi bi-inbox"></i></div><h2>${esc(title)}</h2><p>${esc(body)}</p></div>`;
 }
 function authView() {
-  return `${heading("WELCOME TO CAMPUS", "Find it. Share it. Pass it on.", "A student marketplace and Lost & Found for verified Haramaya University students.")}
+  return `${heading("WELCOME TO CAMPUS", "Find it. Share it. Pass it on.", "A marketplace and Lost & Found for verified students at participating institutions.")}
   <section class="auth-grid"><div class="auth-aside"><div class="auth-brand" aria-label="URHIDU Campus">${brandLockup()}</div><h2>One campus community.</h2><p>Discover items, borrow what you need, and help a lost item find its way home.</p><div class="pill-row"><span>Marketplace</span><span>Lost & Found</span><span>Verified students</span></div></div><div class="panel auth-panel"><div class="tabs"><button class="tab active" data-auth-tab="login">Sign in</button><button class="tab" data-auth-tab="register">Create account</button></div><div id="auth-form"></div></div></section>`;
 }
 function adminAuthView() {
@@ -218,7 +220,7 @@ function renderAuthForm(mode: "login" | "register" = "login") {
   host.innerHTML =
     mode === "login"
       ? `<form id="login-form" class="form-stack"><h2>Welcome back</h2><label>Email or username<input name="identifier" autocomplete="username" required /></label><label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required /></label><div class="button-row"><button class="link-button" type="button" id="forgot-password">Forgot password?</button><button class="link-button" type="button" id="resend-email">Resend verification email</button></div><button class="button primary" type="submit">Sign in</button></form>`
-      : `<form id="register-form" class="form-stack"><h2>Create your account</h2><p class="muted"><strong>Two steps:</strong> First confirm your email from the link we send. Then sign in; Campus will open the student verification form so you can submit your HU ID details and photos.</p><label>Email<input name="email" type="email" autocomplete="email" required /></label><label>Username<input name="username" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" required /></label><label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required /><small>Use at least 8 characters.</small></label><button class="button primary" type="submit">Create account</button></form>`;
+      : `<form id="register-form" class="form-stack"><h2>Create your account</h2><p class="muted"><strong>Two steps:</strong> First confirm your email from the link we send. Then sign in; Campus will open student verification so you can submit your institution-issued ID details and photos.</p><label>Email<input name="email" type="email" autocomplete="email" required /></label><label>Username<input name="username" autocomplete="username" minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+" required /></label><label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required /><small>Use at least 8 characters.</small></label><button class="button primary" type="submit">Create account</button></form>`;
   bindPasswordVisibility(host);
   prepareForms(host);
   root.querySelectorAll<HTMLElement>("[data-auth-tab]").forEach(
@@ -356,10 +358,17 @@ async function logout() {
   setCsrf("");
   setPage("signin");
 }
+async function campusesForUniversities(universities: any[]) {
+  const groups = await Promise.all(universities.map(async (university) => {
+    const result = await api<any>(`/reference/universities/${encodeURIComponent(university.id)}/campuses`);
+    return result.campuses.map((campus: any) => ({ ...campus, universityName: university.name }));
+  }));
+  return groups.flat();
+}
 function homeView() {
-  return `${heading("HARAMAYA UNIVERSITY", "What are you looking for today?", "A simple way to buy, sell, find services, and connect with verified students across campus.")}
-  <div class="service-grid"><button class="service-card market-card" data-page="marketplace"><span class="service-icon">▣</span><span class="eyebrow">BUY · SELL · BORROW</span><h2>Marketplace</h2><p>Discover things students are selling, lending, or looking for.</p><span class="card-cta">Explore Marketplace <b>→</b></span></button><button class="service-card lost-card" data-page="lost-found"><span class="service-icon">⌕</span><span class="eyebrow">LOST · FOUND · REUNITE</span><h2>Lost & Found</h2><p>Report a lost or found item, or check for a possible match.</p><span class="card-cta">Open Lost & Found <b>→</b></span></button><button class="service-card" data-page="barbershop"><span class="service-icon">✂</span><span class="eyebrow">BOOK · PAY · ATTEND</span><h2>Barbershop</h2><p>Choose a Campus barbershop, appointment and service.</p><span class="card-cta">Find a barbershop <b>→</b></span></button><button class="service-card" data-page="printing"><span class="service-icon">▧</span><span class="eyebrow">PRINT · BIND · COLLECT</span><h2>Printing</h2><p>Upload documents and order printing from a Campus provider.</p><span class="card-cta">Find a printing business <b>→</b></span></button></div>
-  `;
+  return `<section class="home-intro"><div><p class="eyebrow">YOUR CAMPUS COMMUNITY</p><h1>What do you need today?</h1><p>Make everyday campus life a little easier.</p></div><span class="home-intro-mark" aria-hidden="true"><i class="bi bi-grid-1x2"></i></span></section>
+  <section class="home-section"><div class="home-section-heading"><div><h2>Start with what you need</h2><p>Buy, find, and connect with verified students.</p></div></div><div class="service-grid home-primary-grid"><button class="service-card market-card" data-page="marketplace"><span class="service-card-top"><span class="service-icon"><i class="bi bi-shop" aria-hidden="true"></i></span><i class="bi bi-arrow-up-right card-arrow" aria-hidden="true"></i></span><span class="eyebrow">BUY · SELL · BORROW</span><h2>Marketplace</h2><p>Find something useful or pass it on to another student.</p><span class="card-cta">Explore marketplace <i class="bi bi-arrow-right" aria-hidden="true"></i></span></button><button class="service-card lost-card" data-page="lost-found"><span class="service-card-top"><span class="service-icon"><i class="bi bi-search" aria-hidden="true"></i></span><i class="bi bi-arrow-up-right card-arrow" aria-hidden="true"></i></span><span class="eyebrow">LOST · FOUND · REUNITE</span><h2>Lost &amp; Found</h2><p>Share a report or help an item get back to its owner.</p><span class="card-cta">View reports <i class="bi bi-arrow-right" aria-hidden="true"></i></span></button></div></section>
+  <section class="home-section secondary-services"><div class="home-section-heading"><div><h2>Campus services</h2><p>Useful services from providers in your community.</p></div></div><div class="service-grid home-secondary-grid"><button class="service-card" data-page="barbershop"><span class="service-icon"><i class="bi bi-scissors" aria-hidden="true"></i></span><h3>Barbershops</h3><p>Find a local provider and book a service.</p><span class="card-cta">Browse providers <i class="bi bi-arrow-right" aria-hidden="true"></i></span></button><button class="service-card" data-page="printing"><span class="service-icon"><i class="bi bi-printer" aria-hidden="true"></i></span><h3>Printing</h3><p>Order printing from a campus provider.</p><span class="card-cta">Browse providers <i class="bi bi-arrow-right" aria-hidden="true"></i></span></button></div></section>`;
 }
 async function serviceDirectoryView(category: "barbershop"|"printing") {
   const d = await api<any>(`/services/${category}`);
@@ -459,11 +468,7 @@ async function marketView() {
     api<any>("/categories?module=marketplace"),
     api<any>("/reference/universities"),
   ]);
-  const campusRows = campuses.universities.length
-    ? await api<any>(
-        `/reference/universities/${campuses.universities[0].id}/campuses`,
-      )
-    : { campuses: [] };
+  const campusRows = await campusesForUniversities(campuses.universities);
   const cards = data.listings.map((l: any) => feedCard(l, "listing")).join("");
   return `${heading("STUDENT MARKETPLACE", "Find something useful", "Browse sale, wanted, and borrowing posts from verified students.")}
   <section class="toolbar"><label class="search-label">Search Marketplace<span class="search-control"><input id="market-search" value="${esc(marketQuery)}" placeholder="Search items" /><button type="button" data-clear-search="market" aria-label="Clear marketplace search">Clear</button></span></label><label>Listing type<select id="market-type"><option value="">All types</option>${[
@@ -478,7 +483,7 @@ async function marketView() {
     )
     .join(
       "",
-    )}</select></label><label>Campus<select id="market-campus"><option value="">All campuses</option>${campusRows.campuses.map((c: any) => `<option value="${c.id}" ${marketCampus === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label><label class="check-label"><input type="checkbox" id="market-available" ${marketAvailable ? "checked" : ""}/> Available only</label><button class="button primary" data-page="create-listing">Create listing</button></section>
+    )}</select></label><label>Campus<select id="market-campus"><option value="">All campuses</option>${campusRows.map((c: any) => `<option value="${c.id}" ${marketCampus === c.id ? "selected" : ""}>${esc(c.name)} · ${esc(c.universityName)}</option>`).join("")}</select></label><label class="check-label"><input type="checkbox" id="market-available" ${marketAvailable ? "checked" : ""}/> Available only</label><button class="button primary" data-page="create-listing">Create listing</button></section>
   <div class="chip-row"><button class="chip ${marketCategory ? "" : "selected"}" data-category="">All categories</button>${cats.categories.map((c: any) => `<button class="chip ${marketCategory === c.id ? "selected" : ""}" data-category="${c.id}">${esc(c.name)}</button>`).join("")}</div>
   <div class="listing-grid">${cards || empty("No matching listings", "Try another search or check back later.")}</div>`;
 }
@@ -495,15 +500,11 @@ async function lostFoundView() {
     api<any>("/lost-found/matches"),
     api<any>("/reference/universities"),
   ]);
-  const campusRows = universities.universities.length
-    ? await api<any>(
-        `/reference/universities/${universities.universities[0].id}/campuses`,
-      )
-    : { campuses: [] };
+  const campusRows = await campusesForUniversities(universities.universities);
   const cards = data.reports.map((r: any) => feedCard(r, "report")).join("");
   return `${heading("LOST & FOUND", "Help an item find its way home", "Browse reports or tell the campus community what you lost or found.")}
   <div class="callout"><strong>Possible matches are suggestions only.</strong> A match does not prove ownership. Verify an item privately with its finder.</div>
-  <section class="toolbar"><div class="segmented"><button data-lf-type="" class="${lfType === "" ? "selected" : ""}">All</button><button data-lf-type="lost" class="${lfType === "lost" ? "selected" : ""}">Lost</button><button data-lf-type="found" class="${lfType === "found" ? "selected" : ""}">Found</button></div><label class="search-label">Search reports<span class="search-control"><input id="lf-search" value="${esc(lfQuery)}" placeholder="Search item or place" /><button type="button" data-clear-search="lf" aria-label="Clear report search">Clear</button></span></label><label>Campus<select id="lf-campus"><option value="">All campuses</option>${campusRows.campuses.map((c: any) => `<option value="${c.id}" ${lfCampus === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label><button class="button primary" data-page="create-report">Report an item</button></section>
+  <section class="toolbar"><div class="segmented"><button data-lf-type="" class="${lfType === "" ? "selected" : ""}">All</button><button data-lf-type="lost" class="${lfType === "lost" ? "selected" : ""}">Lost</button><button data-lf-type="found" class="${lfType === "found" ? "selected" : ""}">Found</button></div><label class="search-label">Search reports<span class="search-control"><input id="lf-search" value="${esc(lfQuery)}" placeholder="Search item or place" /><button type="button" data-clear-search="lf" aria-label="Clear report search">Clear</button></span></label><label>Campus<select id="lf-campus"><option value="">All campuses</option>${campusRows.map((c: any) => `<option value="${c.id}" ${lfCampus === c.id ? "selected" : ""}>${esc(c.name)} · ${esc(c.universityName)}</option>`).join("")}</select></label><button class="button primary" data-page="create-report">Report an item</button></section>
   <div class="chip-row"><button class="chip ${lfCategory ? "" : "selected"}" data-lf-category="">All categories</button>${cats.categories.map((c: any) => `<button class="chip ${lfCategory === c.id ? "selected" : ""}" data-lf-category="${c.id}">${esc(c.name)}</button>`).join("")}<button class="chip" data-page="matches">${matches.matches.length} possible matches</button></div>
   <div class="listing-grid">${cards || empty("No matching reports", "Try another search or post a report.")}</div>`;
 }
@@ -541,7 +542,7 @@ async function accountView() {
         ? `<div class="callout"><strong>Your application is with the verification team.</strong> You do not need to submit it again. Check this page for updates or a request for more information.</div>`
         : attemptsExhausted
           ? `<div class="callout"><strong>Your available submission attempts have been used.</strong> Your application history is shown above. No further submission is currently available.</div>`
-          : `<div class="callout"><strong>Step 2: Verify that you are a Haramaya University student.</strong> Email verification only confirms access to your email. Complete this form with the details on your HU ID card and upload clear photos of both sides. Accepted image formats: JPEG, PNG, or WebP; maximum 5 MB each.</div>
+          : `<div class="callout"><strong>Step 2: Verify your student status.</strong> Email verification only confirms access to your email. Complete this form with the details on your institution-issued student ID and upload clear photos of both sides. Accepted image formats: JPEG, PNG, or WebP; maximum 5 MB each.</div>
     <form id="verification-form" class="form-grid"><label>University<select name="universityId" id="uni-select" required></select></label><label>Campus<select name="campusId" id="campus-select" required></select></label><label>Department / academic unit<select name="academicUnitId" id="unit-select" required disabled><option value="">Choose a campus first</option></select></label><label>Batch<select name="batch" required>${["1st Year", "2nd Year", "3rd Year", "4th Year", "5th Year", "6th Year", "GC"].map((x) => `<option ${previous?.batch === x ? "selected" : ""}>${x}</option>`).join("")}</select></label><label>Full name on your ID card<input name="fullName" value="${esc(previous?.full_name_private ?? "")}" required /></label><label>Student ID number<input name="studentId" value="${esc(previous?.student_id_normalized ?? "")}" required /></label><label>Phone number (+251...)<input name="phone" value="${esc(previous?.phone_e164_private ?? "")}" placeholder="+2519XXXXXXXX" pattern="\\+251[0-9]{9}" required /></label><label>ID card front<input name="idFront" type="file" accept="image/jpeg,image/png,image/webp" required /></label><label>ID card back<input name="idBack" type="file" accept="image/jpeg,image/png,image/webp" required /></label><button class="button primary span-2" type="submit">Submit for review</button></form>`;
   return `${heading("YOUR ACCOUNT", "Account & verification", `Signed in as ${data.actor.email}`)}<section class="panel"><h2>Restrictions & appeals</h2>${safeRestrictions.map((r: any) => `<div class="history-row"><div><strong>${esc(r.restriction_code.replaceAll("_", " "))}</strong><p>${esc(r.reason_code)}${r.reason_text ? ` · ${esc(r.reason_text)}` : ""}</p><small>${r.expires_at ? `Expires ${new Date(r.expires_at).toLocaleString()}` : "No expiry set"}</small></div>${r.appealPending ? `<span>Appeal pending</span>` : `<button class="button secondary" data-appeal-target="${r.id}">Appeal</button>`}</div>`).join("") || `<p>No active account restrictions.</p>`}<form id="student-appeal-form" class="form-stack" hidden><input type="hidden" name="targetId"/><input type="hidden" name="targetType" value="account_restriction"/><label>Explain your appeal<textarea name="message" maxlength="2000" required></textarea></label><button class="button primary">Submit appeal</button></form></section><div class="account-grid"><section class="panel"><h2>Student verification</h2><p class="muted">Current status: <strong class="status">${esc(statusLabel(data.actor.verificationStatus))}</strong></p>${apps.applications.map((a: any) => `<div class="history-row"><span>${esc(statusLabel(a.status))}</span><small>${new Date(a.created_at).toLocaleDateString()}</small><p>${esc(a.decision_reason_code ?? "")}${a.additional_info ? ` · ${esc(a.additional_info)}` : ""}</p></div>`).join("")}${form}</section><section class="panel"><h2>Profile</h2>${data.actor.avatar_media_id ? `<img class="profile-avatar" data-media-id="${esc(data.actor.avatar_media_id)}" alt="Profile avatar"/>` : ""}<form id="profile-form" class="form-stack"><label>Username<input name="username" value="${esc(data.actor.username_display)}" minlength="3" maxlength="20" /></label><label>Short bio<textarea name="bio" maxlength="100" rows="3">${esc(data.actor.bio ?? "")}</textarea><small>100 characters maximum.</small></label><label>Profile photo<input name="avatar" type="file" accept="image/jpeg,image/png,image/webp" /></label><button class="button secondary">Save profile</button></form><hr/><h3>Notification email settings</h3><form id="notification-preferences" class="form-stack"><label><input type="checkbox" name="emailLfMatches" ${safePreferences.email_lf_matches ? "checked" : ""}/> Email me about possible Lost & Found matches</label><label><input type="checkbox" name="emailExpirations" ${safePreferences.email_expirations ? "checked" : ""}/> Email me about content expiration</label><button class="button secondary">Save notification settings</button></form><hr/><h3>Change password</h3><form id="change-password" class="form-stack"><label>Current password<input type="password" name="currentPassword" autocomplete="current-password" required/></label><label>New password<input type="password" name="password" minlength="8" autocomplete="new-password" required/></label><button class="button secondary">Change password</button></form><hr/><h3>Active sessions</h3><button class="button secondary" id="revoke-other-sessions">Sign out other devices</button>${safeSessions.map((s: any) => `<div class="history-row"><span>${esc(s.browser ?? "Browser")} · ${esc(s.os ?? "Unknown OS")} (${esc(s.device_type)})</span><small>Active ${new Date(s.last_active_at).toLocaleString()}</small>${s.id !== data.actor.current_session_id ? `<button class="link-button" data-revoke-session="${s.id}">Sign out</button>` : ""}</div>`).join("")}<hr/><button class="button secondary" data-page="my-activity">My activity</button>${data.actor.verificationStatus === "verified" ? `<button class="button secondary" data-page="affiliate-dashboard">Affiliate dashboard</button>` : ""}<button class="button secondary" data-page="notifications">Notifications</button><button class="button danger-outline" data-page="delete-account">Delete account</button></section></div>`;
 }
@@ -877,6 +878,7 @@ async function render() {
       if (page === "home") {
         root.innerHTML = landingPage();
         syncThemeControls();
+        mountSmartControls(root);
         unmountLanding = mountLanding(root, (url) => {
           history.pushState(null, "", url);
           void render();
@@ -915,6 +917,7 @@ async function render() {
     ) {
       root.innerHTML = landingPage();
       syncThemeControls();
+      mountSmartControls(root);
       unmountLanding = mountLanding(root, (url) => {
         history.pushState(null, "", url);
         void render();
@@ -1093,6 +1096,7 @@ function bindPage() {
             verified: actor.verificationStatus === "verified",
           }
         : undefined,
+      () => void logout(),
     );
   if (page === "help")
     root.querySelectorAll<HTMLElement>("[data-help-category]").forEach((el) =>
