@@ -19,6 +19,7 @@ import { registerProfileRoutes } from "./routes/profile.js";
 import { startWorker } from "./worker.js";
 import { storageMode } from "./storage.js";
 import { validateProductionEnvironment } from "./config.js";
+import { registerServiceManagementRoutes } from "./routes/service-management.js";
 import { registerCampusServiceRoutes } from "./routes/campus-services.js";
 import {
   isMaintenanceAdministrator,
@@ -145,6 +146,7 @@ export async function buildApp() {
   registerNotificationRoutes(app);
   registerProfileRoutes(app);
   registerCampusServiceRoutes(app);
+  registerServiceManagementRoutes(app);
   app.setNotFoundHandler((req, reply) =>
     reply.code(404).send({
       error: {

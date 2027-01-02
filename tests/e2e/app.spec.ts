@@ -72,6 +72,8 @@ test("registration form separates email and student verification steps", async (
   page,
 }) => {
   await page.route("http://localhost:3000/api/v1/**", async (route) => {
+    if (new URL(route.request().url()).pathname.endsWith("/maintenance/status"))
+      return route.fulfill({contentType:"application/json",body:JSON.stringify({maintenanceMode:false,administratorAccess:false})});
     if (new URL(route.request().url()).pathname.endsWith("/auth/csrf"))
       return route.fulfill({
         contentType: "application/json",

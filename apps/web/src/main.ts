@@ -1,4 +1,4 @@
-import { api, setCsrf, refreshCsrf, imageUrl, fetchImage } from "./api";
+import { api, setCsrf, refreshCsrf, imageUrl, fetchImage, submitServiceOrder } from "./api";
 import { escapeHtml as esc, statusLabel } from "./ui-utils";
 import QRCode from "qrcode";
 import { organizeAccountNavigation } from "./account-navigation";
@@ -25,6 +25,7 @@ import {
   verifiedBadge,
 } from "./feed-ui";
 import "./style.css";
+import "./features/services/management.css";
 import { landingPage, mountLanding } from "./features/landing/LandingPage";
 import { maintenancePage } from "./features/maintenance/MaintenancePage";
 import { initializeTheme, syncThemeControls } from "./theme";
@@ -35,7 +36,8 @@ import {
   mountServiceOrder,
   serviceOrderContextPath,
 } from "./features/services/order-form";
-import { downloadReceipt } from "./features/services/receipt";
+import { downloadReceipt, orderReceipt } from "./features/services/receipt";
+import { businessArt, managementView, bindManagement, studentOrdersView, bindStudentOrders } from "./features/services/management";
 import {
   notify,
   notifyError,
@@ -60,6 +62,8 @@ type Actor = {
 };
 const root = document.querySelector<HTMLDivElement>("#app")!;
 let actor: Actor | null = null;
+let serviceManagementData: any;
+let studentServiceOrders: any[] = [];
 let page = "home";
 let loading = false;
 let renderPending = false;
@@ -357,7 +361,7 @@ async function serviceDirectoryView(category: "barbershop"|"printing") {
   return `${heading(label.toUpperCase(), title, "Choose a published Campus provider.")}
   <div class="service-grid">${d.businesses.map((b:any)=>`
     <article class="panel provider-business-card">
-      <div class="provider-card-art ${category}"><span class="provider-business-icon" aria-hidden="true">${icon}</span><span class="service-provider-badge">${isPrinting?"Campus provider":"Appointments available"}</span></div>
+      <div class="provider-card-art ${category}">${businessArt(b,icon)}<span class="service-provider-badge">${isPrinting?"Campus provider":"Appointments available"}</span></div>
       <div class="provider-card-content"><h2>${esc(b.name)}</h2><p class="provider-tagline">${esc(b.description || (isPrinting?"Fast · Quality · Affordable":"Professional cuts · Easy booking"))}</p>
         <div class="provider-card-meta"><span>⌖ ${esc(b.location || "Location to be confirmed")}</span><span>◷ ${esc(b.hours || "Hours not provided")}</span></div>
         <p>${esc(b.contact || "")}</p><div class="button-row">
@@ -376,7 +380,7 @@ async function businessProfileView(slug: string) {
   return `${heading(isPrinting?"PRINTING":"BARBERSHOP", "Business profile", "Published Campus provider")}
     <button class="link-button provider-profile-back" data-page="${serviceLabel}">← Back to ${isPrinting?"Printing":"Barbershop"}</button>
     <section class="provider-profile">
-      <header class="provider-profile-hero ${serviceLabel}"><span class="provider-business-icon" aria-hidden="true">${icon}</span>
+      <header class="provider-profile-hero ${serviceLabel}">${businessArt(b,icon)}
         <div><h2>${esc(b.name)}</h2><p>${esc(b.description || (isPrinting?"Fast · Quality · Affordable":"Professional cuts · Easy booking"))}</p></div>
         <span class="service-provider-badge">${isPrinting?"Available for orders":"Appointments available"}</span>
       </header>
@@ -402,7 +406,7 @@ async function serviceOrderView(businessId: string) {
     if (!host) return;
     mountServiceOrder(host,d.business,d.student,(formData)=>{
       formData.set("businessId",d.business.id);
-      return api<any>("/services/orders",{method:"POST",body:formData,headers:{"X-Idempotency-Key":String(formData.get("idempotencyKey"))}})
+      return submitServiceOrder<any>(formData,percent=>{const progress=host.querySelector<HTMLProgressElement>(".order-upload-progress");if(progress){progress.hidden=false;progress.value=percent;progress.textContent=percent+"%";}})
         .then((result)=>{
           const order=result.order;
           clearServiceOrderIdempotencyKey(d.business.id);
@@ -440,7 +444,7 @@ async function serviceOrderView(businessId: string) {
             <p class="service-receipt-saved" role="status">Your receipt is ready to download or save from this page.</p>
           </section>`;
           host.querySelector<HTMLElement>('[data-page="home"]')?.addEventListener("click",()=>setPage("home"));
-          host.querySelector("#download-service-receipt")?.addEventListener("click",()=>downloadReceipt({
+          host.querySelector("#download-service-receipt")?.addEventListener("click",()=>downloadReceipt({...orderReceipt(order),
             reference:order.order_reference,business:d.business.name,student:d.student.fullName,date:new Date(order.created_at).toLocaleString(),
             lines,total,upfront,remaining,collectionReference:collectionId,
             studentPhone:d.student.phone,studentEmail:d.student.email,studentCampus:d.student.campus,
@@ -562,11 +566,14 @@ async function createReportView() {
  <form id="report-form" class="panel form-grid"><label>Report type<select name="reportType" id="report-type"><option value="lost">Lost</option><option value="found">Found</option></select></label><label>Category<select name="categoryId" required>${cats.categories.map((c: any) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select></label><label class="span-2">Item name<input name="itemName" maxlength="120" required /></label><label class="span-2">Description (30–500 characters)<textarea name="description" minlength="30" maxlength="500" rows="6" required></textarea><small id="description-count">0 / 500 characters</small></label><div class="span-2 callout">Your campus is taken from your verified student profile. Add the specific place below.</div><label>Location in/near campus<input name="location" maxlength="180" required /></label><label>Date last seen / found<input name="eventDate" type="date" max="${new Date().toISOString().slice(0, 10)}" required /></label><label id="report-image-label">Photo<input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label><label>Phone (+251...)<input name="phone" placeholder="+2519XXXXXXXX" pattern="\\+251[0-9]{9}" /></label><label>Telegram handle<input name="telegram" placeholder="@username" /></label><div class="span-2 callout">At least one contact method is required. You arrange custody and ownership confirmation privately.</div><div class="span-2 button-row"><button class="button primary">Publish report</button><button class="button secondary" type="button" data-page="lost-found">Cancel</button></div></form>`;
 }
 async function myActivityView() {
-  const [a, b] = await Promise.all([
+  const [a, b, services] = await Promise.all([
     api<any>("/me/listings"),
     api<any>("/me/reports"),
+    api<any>("/me/service-orders").catch(()=>({orders:[]})),
   ]);
-  return `${heading("YOUR ACTIVITY", "My listings & reports", "Manage content you have published.")}
+  studentServiceOrders=services.orders ?? [];
+  return `${heading("YOUR ACTIVITY", "My activity", "Manage your listings, reports and service orders.")}
+ ${studentOrdersView(studentServiceOrders)}
  <div class="account-grid"><section class="panel"><h2>My Listings</h2>${a.listings.map((x: any) => `<div class="activity-row"><div><strong>${esc(x.title)}</strong><small>${esc(statusLabel(x.status))} · ${esc(x.listing_type)}</small></div><button data-listing-status="${x.id}" data-status="${x.status === "active" ? "unavailable" : "active"}">${x.status === "active" ? "Mark unavailable" : "Mark available"}</button><button class="link-button" data-delete-listing="${x.id}">Delete</button></div>`).join("") || empty("No listings yet", "Your listings will appear here.")}</section><section class="panel"><h2>My Reports</h2>${b.reports.map((x: any) => `<div class="activity-row"><div><strong>${esc(x.item_name)}</strong><small>${esc(statusLabel(x.status))} · ${esc(x.report_type)}</small></div><button class="link-button" data-delete-report="${x.id}">Delete</button></div>`).join("") || empty("No reports yet", "Your Lost & Found reports will appear here.")}</section></div>`;
 }
 async function notificationsView() {
@@ -749,25 +756,8 @@ async function adminView() {
       `<div class="history-row"><span>${esc(label)} · ${row.is_active ? "Active" : "Inactive"}</span><button class="link-button" data-reference-kind="${kind}" data-reference-id="${row.id}" data-active="${!row.is_active}">${row.is_active ? "Deactivate" : "Activate"}</button></div>`;
     content = `${ref.universities.map((r: any) => toggle("universities", r, r.name)).join("")}${ref.campuses.map((r: any) => toggle("campuses", r, r.name)).join("")}${ref.academicUnits.map((r: any) => toggle("academic_units", r, r.name)).join("")}${ref.categories.map((r: any) => toggle("categories", r, `${r.module}: ${r.name}`)).join("")}<hr/><form id="create-university" class="form-grid"><h3 class="span-2">Add university</h3><label>Name<input name="name" required/></label><label>Code<input name="code" required/></label><button class="button primary span-2">Add university</button></form><hr/><form id="create-campus" class="form-grid"><h3 class="span-2">Add campus</h3><label>University ID<input name="universityId" required/></label><label>Campus name<input name="name" required/></label><button class="button primary span-2">Add campus</button></form><hr/><form id="create-unit" class="form-grid"><h3 class="span-2">Add academic unit</h3><label>University ID<input name="universityId" required/></label><label>Campus ID<input name="campusId" required/></label><label>Unit name<input name="name" required/></label><label>Classification<input name="classification"/></label><button class="button primary span-2">Add unit</button></form><hr/><form id="create-category" class="form-grid"><h3 class="span-2">Add category</h3><label>Service<select name="module"><option value="marketplace">Marketplace</option><option value="lost_found">Lost & Found</option></select></label><label>Name<input name="name" required/></label><button class="button primary span-2">Add category</button></form><p class="muted">Only activate institution-approved catalogue entries.</p>`;
   } else if (panel === "service-management") {
-    const d=await api<any>("/admin/services");
-    content=`<form id="service-business-form" class="form-grid">
-      <h3 class="span-2">Business profile</h3>
-      <input type="hidden" name="businessId"/>
-      <label>Business name<input name="name" required/></label><label>Shareable slug<input name="slug" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required/></label>
-      <label>Category<select name="category"><option value="barbershop">Barbershop</option><option value="printing">Printing</option></select></label>
-      <label>Location<input name="location"/></label><label class="span-2">Description<textarea name="description" maxlength="1000"></textarea></label>
-      <label>Business hours<input name="hours"/></label><label>Contact<input name="contact"/></label>
-      <label class="span-2"><input type="checkbox" name="published" checked/> Published</label>
-      <label class="span-2"><input type="checkbox" name="directoryVisible"/> Directory visible</label>
-      <p class="span-2 muted">Campus administrators manage profiles and prices. Business owners do not get separate accounts or dashboards.</p>
-      <div class="span-2 button-row"><button class="button primary" id="service-business-save">Save business profile</button><button type="button" class="button secondary" id="service-business-cancel" hidden>Cancel edit</button></div></form>
-      <p id="service-save-feedback" role="status" aria-live="polite"></p>
-      <h3>Business profiles & prices</h3>${d.businesses.map((b:any)=>`<article class="admin-row service-business-row"><div><strong>${esc(b.name)}</strong><p>${esc(b.category)} · ${esc(b.location||"No location")} · ${b.published?"Published":"Hidden"} · ${b.directory_visible?"Directory visible":"Direct link only"}</p>
-      ${b.published?`<p><strong>Direct link:</strong> <a href="/?page=business-profile&slug=${encodeURIComponent(b.slug)}" target="_blank">campus.urhidu.com/?page=business-profile&amp;slug=${esc(b.slug)}</a></p>`:""}
-      <div class="button-row"><button type="button" class="button secondary" data-business-edit="${esc(b.id)}" data-business-name="${esc(b.name)}" data-business-slug="${esc(b.slug)}" data-business-category="${esc(b.category)}" data-business-location="${esc(b.location||"")}" data-business-description="${esc(b.description||"")}" data-business-hours="${esc(b.hours||"")}" data-business-contact="${esc(b.contact||"")}" data-business-published="${b.published}" data-business-directory-visible="${b.directory_visible}">Edit profile</button><button type="button" class="button danger-outline" data-business-remove="${esc(b.id)}">Delete profile</button></div>
-      ${b.published?`<form class="form-grid service-price-form" data-business-id="${esc(b.id)}"><label>Service name<input name="name" required/></label><label>Price (hundredths)<input name="priceHundredths" type="number" min="0" step="1" required/></label><button class="button secondary">Add price</button></form>`:""}</div></article>`).join("") || empty("No business profiles yet","Create a Campus-admin-managed profile to publish a service.")}
-      <h3>Submitted orders</h3><div class="table-wrap"><table><thead><tr><th>Reference</th><th>Student</th><th>Business</th><th>Payment</th><th>Collection / delivery</th><th>Action</th></tr></thead><tbody>${d.orders.map((o:any)=>`<tr><td>${esc(o.order_reference)}</td><td>${esc(o.student_snapshot?.fullName||"Student")}</td><td>${esc(o.business_snapshot?.name||"Business")}</td><td>${esc(o.payment_status)}</td><td>${esc(o.collection_id||o.delivery_id||"—")}</td><td><select data-order-payment="${esc(o.id)}"><option value="pending" ${o.payment_status==="pending"?"selected":""}>Pending</option><option value="verified" ${o.payment_status==="verified"?"selected":""}>Verified</option><option value="rejected" ${o.payment_status==="rejected"?"selected":""}>Rejected</option></select></td></tr>`).join("")}</tbody></table></div>
-      <h3>Barbershop settlements</h3><form id="settlement-form" class="form-grid"><label>Business<select name="businessId">${d.businesses.filter((b:any)=>b.category==="barbershop").map((b:any)=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("")}</select></label><label>Settlement day<input name="settlementDay" type="date" required/></label><label class="span-2">Transfer reference<input name="transferReference" required/></label><button class="button primary span-2">Record settlement</button></form>${d.settlements.map((s:any)=>`<div class="history-row"><div><strong>${esc(s.name)} · ${esc(s.settlement_day)}</strong><p>${(Number(s.advance_hundredths)/100).toFixed(2)} ETB · ${esc(s.transfer_reference)}</p></div></div>`).join("")}`;
+    serviceManagementData=await api<any>("/admin/services");
+    content=managementView(serviceManagementData);
   } else if (panel === "platform-settings") {
     const d = await api<any>("/admin/platform-settings");
     const cooldown =
@@ -1066,91 +1056,8 @@ async function upload(file: File, context: string) {
 function bindPage() {
   bindLandingReport(root);
   bindFeedbackInbox(root, () => void render());
-  if (page==="admin" && location.hash==="#service-management") {
-    const businessForm=root.querySelector<HTMLFormElement>("#service-business-form");
-    businessForm?.addEventListener("submit",wrapAction(async e=>{
-      e.preventDefault();
-      const fd=new FormData(e.currentTarget as HTMLFormElement);
-      const businessId=String(fd.get("businessId")??"");
-      const saved=await api<any>(businessId?`/admin/services/businesses/${encodeURIComponent(businessId)}`:"/admin/services/businesses",{method:businessId?"PATCH":"POST",body:JSON.stringify({
-        name:fd.get("name"),slug:fd.get("slug"),category:fd.get("category"),location:fd.get("location"),
-        description:fd.get("description"),hours:fd.get("hours"),contact:fd.get("contact"),
-        published:fd.get("published")==="on",directoryVisible:fd.get("directoryVisible")==="on"
-      })});
-      const b=saved.business;
-      const feedback=root.querySelector<HTMLElement>("#service-save-feedback");
-      if (feedback) {
-        feedback.textContent=b.published
-          ? `Published successfully: ${b.name}. Direct link: /?page=business-profile&slug=${b.slug}`
-          : `Saved ${b.name} as hidden. Enable Published and save again to make it public.`;
-      }
-      notify(b.published?"Business published successfully.":"Business saved as hidden.","success");
-      void render();
-    }));
-    root.querySelector("#service-business-cancel")?.addEventListener("click",()=>{
-      businessForm?.reset();
-      if (businessForm) (businessForm.elements.namedItem("businessId") as HTMLInputElement).value="";
-      const saveButton=root.querySelector<HTMLButtonElement>("#service-business-save");
-      if(saveButton) saveButton.textContent="Save business profile";
-      const cancelButton=root.querySelector<HTMLButtonElement>("#service-business-cancel");
-      if(cancelButton) cancelButton.hidden=true;
-    });
-    root.querySelectorAll<HTMLButtonElement>("[data-business-edit]").forEach(button=>{
-      button.addEventListener("click",()=>{
-        if(!businessForm) return;
-        (businessForm.elements.namedItem("businessId") as HTMLInputElement).value=button.dataset.businessEdit||"";
-        (businessForm.elements.namedItem("name") as HTMLInputElement).value=button.dataset.businessName||"";
-        (businessForm.elements.namedItem("slug") as HTMLInputElement).value=button.dataset.businessSlug||"";
-        (businessForm.elements.namedItem("category") as HTMLSelectElement).value=button.dataset.businessCategory||"printing";
-        (businessForm.elements.namedItem("location") as HTMLInputElement).value=button.dataset.businessLocation||"";
-        (businessForm.elements.namedItem("description") as HTMLTextAreaElement).value=button.dataset.businessDescription||"";
-        (businessForm.elements.namedItem("hours") as HTMLInputElement).value=button.dataset.businessHours||"";
-        (businessForm.elements.namedItem("contact") as HTMLInputElement).value=button.dataset.businessContact||"";
-        (businessForm.elements.namedItem("published") as HTMLInputElement).checked=button.dataset.businessPublished==="true";
-        (businessForm.elements.namedItem("directoryVisible") as HTMLInputElement).checked=button.dataset.businessDirectoryVisible==="true";
-        const saveButton=root.querySelector<HTMLButtonElement>("#service-business-save");
-        if(saveButton) saveButton.textContent="Update business profile";
-        const cancelButton=root.querySelector<HTMLButtonElement>("#service-business-cancel");
-        if(cancelButton) cancelButton.hidden=false;
-        (businessForm.elements.namedItem("name") as HTMLInputElement).focus();
-      });
-    });
-    root.querySelectorAll<HTMLButtonElement>("[data-business-remove]").forEach(button=>{
-      button.addEventListener("click",wrapAction(async()=>{
-        if(!(await confirmDialog("Delete business profile","Remove this profile from Campus? If orders or settlements exist, the profile will be hidden while its history is retained.",true))) return;
-        const result=await api<any>(`/admin/services/businesses/${encodeURIComponent(button.dataset.businessRemove!)}`,{method:"DELETE"});
-        notify(result.archived
-          ?"Profile removed from public listings; its order and settlement history was retained."
-          :"Business profile deleted.","success");
-        void render();
-      }));
-    });
-    root.querySelectorAll<HTMLFormElement>(".service-price-form").forEach(form=>{
-      form.addEventListener("submit",wrapAction(async e=>{
-        e.preventDefault();
-        const fd=new FormData(e.currentTarget as HTMLFormElement);
-        await api(`/admin/services/businesses/${form.dataset.businessId}/prices`,{method:"POST",body:JSON.stringify({
-          name:fd.get("name"),priceHundredths:Number(fd.get("priceHundredths"))
-        })});
-        notify("Service price saved.","success"); void render();
-      }));
-    });
-    root.querySelectorAll<HTMLSelectElement>("[data-order-payment]").forEach(select=>{
-      select.addEventListener("change",wrapAction(async ()=>{
-        await api(`/admin/services/orders/${select.dataset.orderPayment}/payment`,{method:"PATCH",body:JSON.stringify({status:select.value})});
-        notify("Payment status updated.","success"); void render();
-      }));
-    });
-    const settlementForm=root.querySelector<HTMLFormElement>("#settlement-form");
-    settlementForm?.addEventListener("submit",wrapAction(async e=>{
-      e.preventDefault();
-      const fd=new FormData(e.currentTarget as HTMLFormElement);
-      await api("/admin/services/settlements",{method:"POST",body:JSON.stringify({
-        businessId:fd.get("businessId"),settlementDay:fd.get("settlementDay"),transferReference:fd.get("transferReference")
-      })});
-      notify("Settlement recorded.","success"); void render();
-    }));
-  }
+  if (page==="admin" && location.hash==="#service-management") bindManagement(serviceManagementData,()=>void render());
+  if (page==="my-activity") bindStudentOrders(studentServiceOrders);
   const restrictionsPanel =
     page === "account"
       ? root.querySelector<HTMLElement>("#main > section.panel")
