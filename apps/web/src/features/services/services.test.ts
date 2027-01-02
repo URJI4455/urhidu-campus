@@ -26,7 +26,8 @@ describe("service presentation", () => {
       email: null, campus: "Campus",
     }, async () => {});
     expect(host.querySelector("[name=paymentMethod]")).not.toBeNull();
-    expect(host.querySelector("img")).toBeNull();
+    expect(host.querySelector(".cover-preview")?.hasAttribute("hidden")).toBe(true);
+    expect(host.querySelector("img[src]")).toBeNull();
     expect(host.querySelector(".student-details")?.textContent)
       .toContain("<img src=x onerror=alert(1)>");
     expect(host.querySelector(".service-order-business-name")?.textContent)

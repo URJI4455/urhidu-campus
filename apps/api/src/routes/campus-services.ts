@@ -131,7 +131,9 @@ export function registerCampusServiceRoutes(app: FastifyInstance) {
     for await (const part of req.parts()) {
       if (part.type === "file") {
         if (Object.keys(files).length >= 2) return bad(reply, "TOO_MANY_FILES", "Only document and cover uploads are supported.");
-        files[part.fieldname] = { buffer: await part.toBuffer(), mimeType: part.mimetype,
+        const buffer = await part.toBuffer();
+        if (!part.filename && buffer.length === 0) continue;
+        files[part.fieldname] = { buffer, mimeType: part.mimetype,
           filename: path.basename(part.filename || "") };
       } else {
         fields[part.fieldname] = String(part.value ?? "").slice(0, 5000);
@@ -159,7 +161,7 @@ export function registerCampusServiceRoutes(app: FastifyInstance) {
       if (existing.rowCount) return { order: existing.rows[0], duplicate: true };
       const student = await studentSnapshot(client, req.actor!.id);
       const businessResult = await client.query(
-        `SELECT b.id,b.slug,b.category,b.name,b.location,b.description,b.hours,b.contact,
+        `SELECT b.id,b.slug,b.category,b.name,b.location,b.description,b.hours,b.contact,b.image_media_id,
           p.id AS price_id,p.name AS service_name,p.price_hundredths
          FROM campus_service_businesses b JOIN campus_service_prices p ON p.business_id=b.id
          WHERE b.id=$1 AND p.id=$2 AND b.published AND p.active`,
@@ -182,6 +184,13 @@ export function registerCampusServiceRoutes(app: FastifyInstance) {
         const tomorrow = new Date(); tomorrow.setHours(0,0,0,0); tomorrow.setDate(tomorrow.getDate()+1);
         if (Number.isNaN(date.getTime()) || date < tomorrow)
           throw Object.assign(new Error("Appointment date must be tomorrow or later."), { statusCode: 400 });
+        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [businessId+":"+appointmentDate+":"+appointmentTime]);
+        const slot = await client.query(
+          `SELECT 1 FROM campus_service_businesses b WHERE b.id=$1 AND b.booking_slots ? $2
+           AND NOT EXISTS (SELECT 1 FROM campus_service_orders o WHERE o.business_id=b.id
+             AND o.form_details->>'appointmentDate'=$3 AND o.form_details->>'appointmentTime'=$2
+             AND o.fulfillment_status<>'cancelled')`, [businessId,appointmentTime,appointmentDate]);
+        if (!slot.rowCount) throw Object.assign(new Error("This appointment time is no longer available."), {statusCode:409});
         details = { category:"barbershop", appointmentDate, appointmentTime,
           instructions:getField("instructions") };
         pricing = { ...barberInitialPayment, servicePrice:business.price_hundredths,
@@ -214,7 +223,7 @@ export function registerCampusServiceRoutes(app: FastifyInstance) {
         if (collection === "delivery" && !destination)
           throw Object.assign(new Error("A dormitory destination is required for delivery."), { statusCode: 400 });
         const deliveryFee: 0|8|9|10 = collection === "delivery"
-          ? ([8,9,10] as const)[randomInt(3)] as 8|9|10
+          ? 9
           : 0;
         pricing = { ...printingQuote({ pages, pricePerPage:business.price_hundredths/100,
           colorCoverPages, binding, deliveryFee }), serviceName:business.service_name,
@@ -411,7 +420,8 @@ export function registerCampusServiceRoutes(app: FastifyInstance) {
       const {rows}=await client.query(
         `SELECT COALESCE(sum(2000),0)::bigint AS advance
          FROM campus_service_orders
-         WHERE business_id=$1 AND created_at::date=$2::date`,
+         WHERE business_id=$1 AND created_at::date=$2::date AND payment_status='verified'
+           AND form_details->>'category'='barbershop' AND fulfillment_status<>'cancelled'`,
         [businessId,day]);
       const advance=Number(rows[0].advance);
       const saved=await client.query(

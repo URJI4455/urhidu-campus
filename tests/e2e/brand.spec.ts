@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 
 test("sign-in uses the header Campus lockup", async ({ page }) => {
   await page.route("http://localhost:3000/api/v1/**", (route) =>
-    route.fulfill({
+    new URL(route.request().url()).pathname.endsWith("/maintenance/status")
+      ? route.fulfill({contentType:"application/json",body:JSON.stringify({maintenanceMode:false,administratorAccess:false})})
+      : route.fulfill({
       status: 401,
       contentType: "application/json",
       body: '{"error":{"message":"Sign in"}}',

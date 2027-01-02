@@ -1,37 +1,223 @@
+import { businessImageUrl } from "../../api";
+import { escapeHtml } from "../../ui-utils";
+
 export type ReceiptLine = { label: string; amount: number };
 export type ServiceReceipt = {
-  reference: string; business: string; student: string; date: string;
-  lines: ReceiptLine[]; total: number; upfront: number; remaining: number;
+  reference: string;
+  business: string;
+  student: string;
+  date: string;
+  lines: ReceiptLine[];
+  total: number;
+  upfront: number;
+  remaining: number;
   collectionReference?: string;
-  businessLocation?: string; businessContact?: string; service?: string;
+  businessLocation?: string;
+  businessContact?: string;
+  service?: string;
   collectionMethod?: string;
-  studentPhone?: string; studentEmail?: string | null; studentCampus?: string;
+  studentPhone?: string;
+  studentEmail?: string | null;
+  imageBusinessId?: string;
+  studentCampus?: string;
   paymentStatus?: string;
+  fulfillmentStatus?: string;
 };
-const etb = (hundredths: number) => (hundredths / 100).toFixed(2) + " ETB";
-export function receiptText(receipt: ServiceReceipt) {
+const etb = (n: number) => (n / 100).toFixed(2) + " ETB";
+export function receiptText(r: ServiceReceipt) {
   return [
-    "Campus service receipt", "Order: " + receipt.reference, "Date: " + receipt.date,
-    "Business: " + receipt.business, "Student: " + receipt.student,
-    ...(receipt.businessLocation ? ["Business location: " + receipt.businessLocation] : []),
-    ...(receipt.businessContact ? ["Business contact: " + receipt.businessContact] : []),
-    ...(receipt.studentCampus ? ["Campus: " + receipt.studentCampus] : []),
-    ...(receipt.studentPhone ? ["Phone: " + receipt.studentPhone] : []),
-    ...(receipt.studentEmail ? ["Email: " + receipt.studentEmail] : []),
-    ...(receipt.service ? ["Service: " + receipt.service] : []),
-    ...receipt.lines.map(line => line.label + ": " + etb(line.amount)),
-    "Total: " + etb(receipt.total), "Upfront: " + etb(receipt.upfront),
-    "Remaining: " + etb(receipt.remaining),
-    ...(receipt.collectionMethod ? ["Collection method: " + receipt.collectionMethod] : []),
-    ...(receipt.collectionReference ? ["Collection or delivery ID: " + receipt.collectionReference] : []),
-    ...(receipt.paymentStatus ? ["Payment status: " + receipt.paymentStatus] : []),
+    "URHIDU Campus • Service receipt",
+    "Order: " + r.reference,
+    "Date: " + r.date,
+    "Business: " + r.business,
+    "Student: " + r.student,
+    ...(r.businessLocation ? ["Location: " + r.businessLocation] : []),
+    ...(r.businessContact ? ["Business contact: " + r.businessContact] : []),
+    ...(r.studentCampus ? ["Campus: " + r.studentCampus] : []),
+    ...(r.studentPhone ? ["Phone: " + r.studentPhone] : []),
+    ...(r.studentEmail ? ["Email: " + r.studentEmail] : []),
+    ...(r.service ? ["Service: " + r.service] : []),
+    ...r.lines.map((l) => l.label + ": " + etb(l.amount)),
+    "Total: " + etb(r.total),
+    "Upfront: " + etb(r.upfront),
+    "Remaining: " + etb(r.remaining),
+    ...(r.collectionMethod ? ["Collection method: " + r.collectionMethod] : []),
+    ...(r.collectionReference
+      ? ["Collection / delivery ID: " + r.collectionReference]
+      : []),
+    ...(r.paymentStatus ? ["Payment status: " + r.paymentStatus] : []),
+    ...(r.fulfillmentStatus ? ["Order status: " + r.fulfillmentStatus] : []),
   ].join("\n");
 }
-export function downloadReceipt(receipt: ServiceReceipt) {
-  const url = URL.createObjectURL(new Blob([receiptText(receipt)], { type: "text/plain;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "campus-receipt.txt";
-  link.click();
+export function orderReceipt(o: any): ServiceReceipt {
+  const b = o.business_snapshot ?? {},
+    s = o.student_snapshot ?? {},
+    d = o.form_details ?? {},
+    p = o.pricing_snapshot ?? {};
+  const barber = d.category === "barbershop";
+  const lines: ReceiptLine[] = barber
+    ? [
+        { label: "Campus order fee", amount: p.campusFee ?? 0 },
+        { label: "Barber advance", amount: p.barberAdvance ?? 0 },
+      ]
+    : [
+        { label: "Printing", amount: p.printing ?? 0 },
+        { label: "Platform fee", amount: p.platform ?? 0 },
+        { label: "Color cover", amount: p.cover ?? 0 },
+        { label: "Binding", amount: p.binding ?? 0 },
+        { label: "Delivery", amount: p.delivery ?? 0 },
+      ];
+  const total = p.total ?? 3000;
+  return {
+    reference: o.order_reference,
+    business: b.name ?? "Business",
+    student: s.fullName ?? "Student",
+    date: new Date(o.created_at).toLocaleString(),
+    lines,
+    total,
+    upfront: p.upfront ?? total,
+    remaining: p.remaining ?? 0,
+    imageBusinessId: b.image_media_id ? b.id : undefined,
+    businessLocation: b.location,
+    businessContact: b.contact,
+    studentPhone: s.phone,
+    studentEmail: s.email,
+    studentCampus: s.campus,
+    service: [
+      b.service_name ?? p.serviceName,
+      barber
+        ? [d.appointmentDate, d.appointmentTime].join(" ")
+        : d.pages + " pages",
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    collectionMethod: barber
+      ? "Appointment"
+      : d.collection === "delivery"
+        ? "Delivery to dorm"
+        : "Collect yourself",
+    collectionReference: o.collection_id || o.delivery_id,
+    paymentStatus: o.payment_status,
+    fulfillmentStatus: o.fulfillment_status ?? "submitted",
+  };
+}
+// Render with the browser's fonts so names in local scripts are preserved in the PDF.
+export async function receiptPdf(r: ServiceReceipt): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1240;
+  canvas.height = 1754;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#12376a";
+  ctx.fillRect(0, 0, canvas.width, 170);
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 44px sans-serif";
+  ctx.fillText("URHIDU Campus", 72, 72);
+  ctx.font = "28px sans-serif";
+  ctx.fillText("Service receipt", 72, 125);
+  ctx.fillStyle = "#18283b";
+  ctx.font = "27px sans-serif";
+  if (r.imageBusinessId) {
+    try {
+      const response = await fetch(businessImageUrl(r.imageBusinessId));
+      if (response.ok) {
+        const image = await createImageBitmap(await response.blob());
+        ctx.drawImage(image, 1020, 25, 120, 120);
+        image.close();
+      }
+    } catch {
+      /* Receipt remains available if the image cannot be loaded. */
+    }
+  }
+  let y = 235;
+  for (const line of receiptText(r).split("\n").slice(1)) {
+    let row = "";
+    for (const word of line.split(" ")) {
+      const next = row ? row + " " + word : word;
+      if (row && ctx.measureText(next).width > 1080) {
+        ctx.fillText(row, 72, y);
+        y += 41;
+        row = word;
+      } else row = next;
+    }
+    ctx.fillText(row, 72, y);
+    y += 52;
+  }
+  const jpeg = await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error("Could not create receipt."))),
+      "image/jpeg",
+      0.92,
+    ),
+  );
+  return makeImagePdf(
+    new Uint8Array(await jpeg.arrayBuffer()),
+    canvas.width,
+    canvas.height,
+  );
+}
+export function makeImagePdf(
+  jpeg: Uint8Array,
+  width: number,
+  height: number,
+): Blob {
+  const encoder = new TextEncoder(),
+    chunks: Uint8Array[] = [],
+    offsets = [0];
+  let size = 0;
+  const add = (v: string | Uint8Array) => {
+    const bytes = typeof v === "string" ? encoder.encode(v) : v;
+    chunks.push(bytes);
+    size += bytes.length;
+  };
+  const object = (n: number, body: string) => {
+    offsets[n] = size;
+    add(n + " 0 obj\n" + body + "\nendobj\n");
+  };
+  add("%PDF-1.4\n");
+  object(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  object(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  object(
+    3,
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>",
+  );
+  offsets[4] = size;
+  add(
+    "4 0 obj\n<< /Type /XObject /Subtype /Image /Width " +
+      width +
+      " /Height " +
+      height +
+      " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " +
+      jpeg.length +
+      " >>\nstream\n",
+  );
+  add(jpeg);
+  add("\nendstream\nendobj\n");
+  const stream = "q 595 0 0 842 0 0 cm /Im0 Do Q";
+  object(
+    5,
+    "<< /Length " + stream.length + " >>\nstream\n" + stream + "\nendstream",
+  );
+  const xref = size;
+  add("xref\n0 6\n0000000000 65535 f \n");
+  for (let i = 1; i <= 5; i++)
+    add(String(offsets[i]).padStart(10, "0") + " 00000 n \n");
+  add("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF");
+  return new Blob(chunks as BlobPart[], { type: "application/pdf" });
+}
+export async function downloadReceipt(r: ServiceReceipt) {
+  const url = URL.createObjectURL(await receiptPdf(r));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download =
+    "campus-" + String(r.reference).replace(/[^a-z0-9-]/gi, "") + ".pdf";
+  a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+export function receiptSummary(r: ServiceReceipt) {
+  return `<div class="service-order-receipt"><h3>Order summary</h3><dl><div><dt>Reference</dt><dd>${escapeHtml(r.reference)}</dd></div>
+    ${r.lines.map((l) => `<div><dt>${escapeHtml(l.label)}</dt><dd>${etb(l.amount)}</dd></div>`).join("")}
+    <div class="service-order-total"><dt>Total</dt><dd>${etb(r.total)}</dd></div>
+    <div><dt>Upfront</dt><dd>${etb(r.upfront)}</dd></div><div><dt>Remaining</dt><dd>${etb(r.remaining)}</dd></div></dl></div>`;
 }

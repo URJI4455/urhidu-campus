@@ -1,3 +1,4 @@
+import { api } from "../../api";
 import { bindPaymentMethod, paymentMethodField } from "../../payment-method";
 import { mapError } from "../../shared/ux/errors";
 
@@ -57,7 +58,9 @@ export function mountServiceOrder(
     <section class="service-order-section">
       <h3>Order details</h3>
       <label>${isPrinting ? "Printing type" : "Service"} <select name="priceId" required><option value="">Select a service</option></select></label>
-      ${isPrinting ? `
+      ${
+        isPrinting
+          ? `
         <label>Number of pages <input name="pages" type="number" min="1" step="1" required></label>
         <label>Color cover pages <input name="colorCoverPages" type="number" min="0" step="1" value="0" required></label>
         <label class="service-check"><input name="binding" type="checkbox"> Binding</label>
@@ -72,17 +75,20 @@ export function mountServiceOrder(
           <label>Document <input name="document" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.rtf,.odt,image/*" required></label>
           <label>Cover artwork (optional) <input name="cover" type="file" accept="image/jpeg,image/png,image/webp"></label>
         </div>
-      ` : `
+      `
+          : `
         <label>Appointment date <input name="appointmentDate" type="date" required></label>
-        <label>Preferred time <input name="appointmentTime" type="time" required></label>
+        <label>Available time <select name="appointmentTime" required><option value="">Choose a date first</option></select></label>
         <p class="muted">Initial payment is 30.00 ETB, including the Campus fee and barber advance.</p>
-      `}
+      `
+      }
       <label>Additional instructions <textarea name="instructions" rows="3" maxlength="1000"></textarea></label>
     </section>
     ${paymentMethodField()}
     <label>Transaction reference <input name="paymentReference" required maxlength="200"></label>
     <input type="hidden" name="idempotencyKey">
     <div class="order-quote" role="status" aria-live="polite"></div>
+    <progress class="order-upload-progress" max="100" value="0" hidden aria-label="Order upload progress"></progress>
     <button type="submit" class="button primary service-order-submit">Place order</button>
     <p role="alert" class="order-feedback"></p>
   </form>`;
@@ -92,10 +98,14 @@ export function mountServiceOrder(
     business.name;
   form.querySelector<HTMLElement>(".service-order-tagline")!.textContent =
     business.description || "Fast · Quality · Affordable";
-  form.querySelector<HTMLElement>(".student-details")!.textContent =
-    [student.fullName, student.phone, student.email, student.campus]
-      .filter(Boolean)
-      .join(" · ");
+  form.querySelector<HTMLElement>(".student-details")!.textContent = [
+    student.fullName,
+    student.phone,
+    student.email,
+    student.campus,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   form.querySelector<HTMLInputElement>("[name=idempotencyKey]")!.value =
     getServiceOrderIdempotencyKey(business.id);
 
@@ -121,6 +131,41 @@ export function mountServiceOrder(
     ].join("-");
   }
 
+  const timeSelect = form.querySelector<HTMLSelectElement>(
+    "[name=appointmentTime]",
+  );
+  let slotRequest = 0;
+  if (appointmentDate && timeSelect)
+    appointmentDate.addEventListener("change", async () => {
+      const request = ++slotRequest;
+      timeSelect.disabled = true;
+      timeSelect.replaceChildren(new Option("Loading available times…", ""));
+      if (!appointmentDate.value) {
+        timeSelect.replaceChildren(new Option("Choose a date first", ""));
+        timeSelect.disabled = false;
+        return;
+      }
+      try {
+        const result = await api<{ slots: string[] }>(
+          `/services/available-slots?businessId=${encodeURIComponent(business.id)}&date=${encodeURIComponent(appointmentDate.value)}`,
+        );
+        if (request !== slotRequest) return;
+        timeSelect.replaceChildren(
+          new Option(
+            result.slots.length ? "Choose a time" : "No times available",
+            "",
+          ),
+        );
+        for (const slot of result.slots) timeSelect.add(new Option(slot, slot));
+      } catch {
+        if (request === slotRequest)
+          timeSelect.replaceChildren(
+            new Option("Could not load times. Choose another date.", ""),
+          );
+      } finally {
+        if (request === slotRequest) timeSelect.disabled = false;
+      }
+    });
   const collection = form.querySelector<HTMLSelectElement>("[name=collection]");
   const destination = form.querySelector<HTMLElement>(".delivery-destination");
   if (collection && destination) {
@@ -132,7 +177,79 @@ export function mountServiceOrder(
     updateDestination();
   }
   bindPaymentMethod(form);
+  const documentInput = form.querySelector<HTMLInputElement>("[name=document]");
+  const coverInput = form.querySelector<HTMLInputElement>("[name=cover]");
+  if (documentInput) {
+    const fileStatus = document.createElement("p");
+    fileStatus.className = "upload-status";
+    fileStatus.setAttribute("role", "status");
+    documentInput.parentElement!.append(fileStatus);
+    const preview = document.createElement("a");
+    preview.textContent = "Preview document";
+    preview.target = "_blank";
+    preview.rel = "noopener";
+    preview.hidden = true;
+    documentInput.parentElement!.append(preview);
+    let documentUrl = "";
+    documentInput.addEventListener("change", () => {
+      const file = documentInput.files?.[0];
+      if (documentUrl) URL.revokeObjectURL(documentUrl);
+      preview.hidden = !(
+        file &&
+        (file.type === "application/pdf" || file.type.startsWith("image/"))
+      );
+      if (file && !preview.hidden) {
+        documentUrl = URL.createObjectURL(file);
+        preview.href = documentUrl;
+      }
+      const invalid = Boolean(file && file.size > 10 * 1024 * 1024);
+      documentInput.setCustomValidity(
+        invalid ? "Document must be 10 MB or smaller." : "",
+      );
+      fileStatus.textContent = file
+        ? file.name +
+          " · " +
+          (file.size / 1024 / 1024).toFixed(2) +
+          " MB" +
+          (invalid ? " · File is too large" : "")
+        : "";
+    });
+  }
+  if (coverInput) {
+    const preview = document.createElement("img");
+    preview.className = "cover-preview";
+    preview.alt = "Cover preview";
+    preview.hidden = true;
+    coverInput.parentElement!.append(preview);
+    let url = "";
+    coverInput.addEventListener("change", () => {
+      if (url) URL.revokeObjectURL(url);
+      const file = coverInput.files?.[0];
+      preview.hidden = !file;
+      coverInput.setCustomValidity(
+        file && file.size > 5 * 1024 * 1024
+          ? "Cover must be 5 MB or smaller."
+          : "",
+      );
+      if (file) {
+        url = URL.createObjectURL(file);
+        preview.src = url;
+      }
+    });
+  }
 
+  const bindingInput = form.querySelector<HTMLInputElement>("[name=binding]");
+  const coverPages = form.querySelector<HTMLInputElement>(
+    "[name=colorCoverPages]",
+  );
+  const updateCoverRequirement = () => {
+    if (coverInput)
+      coverInput.required = Boolean(
+        bindingInput?.checked && Number(coverPages?.value) > 0,
+      );
+  };
+  bindingInput?.addEventListener("change", updateCoverRequirement);
+  coverPages?.addEventListener("input", updateCoverRequirement);
   const quote = form.querySelector<HTMLElement>(".order-quote")!;
   const updateQuote = () => {
     const selected = business.prices.find((price) => price.id === select.value);
@@ -174,8 +291,8 @@ export function mountServiceOrder(
       covers * 2000 +
       (binding ? 5000 : 0);
     const delivery = collectionMethod === "delivery";
-    const minimum = base + (delivery ? 800 : 0);
-    const maximum = base + (delivery ? 1000 : 0);
+    const minimum = base + (delivery ? 900 : 0);
+    const maximum = base + (delivery ? 900 : 0);
     const range =
       minimum === maximum
         ? `${(minimum / 100).toFixed(2)} ETB`
@@ -189,14 +306,12 @@ export function mountServiceOrder(
     quote.textContent =
       `Estimated total: ${range}. ` +
       `Estimated 50% upfront: ${upfrontRange}.` +
-      (delivery ? " Delivery fee is confirmed when the order is submitted." : "");
+      (delivery ? " Includes 9.00 ETB delivery." : "");
   };
-  form
-    .querySelectorAll("input, select")
-    .forEach((element) => {
-      element.addEventListener("input", updateQuote);
-      element.addEventListener("change", updateQuote);
-    });
+  form.querySelectorAll("input, select").forEach((element) => {
+    element.addEventListener("input", updateQuote);
+    element.addEventListener("change", updateQuote);
+  });
   updateQuote();
 
   form.addEventListener("submit", async (event) => {
@@ -204,6 +319,7 @@ export function mountServiceOrder(
     const button = form.querySelector<HTMLButtonElement>("[type=submit]")!;
     const status = form.querySelector<HTMLElement>(".order-feedback")!;
     button.disabled = true;
+    button.textContent = "Submitting order…";
     form.setAttribute("aria-busy", "true");
     status.textContent = "";
     try {
@@ -213,6 +329,7 @@ export function mountServiceOrder(
       status.textContent = mapError(error).message;
     } finally {
       button.disabled = false;
+      button.textContent = "Place order";
       form.removeAttribute("aria-busy");
     }
   });

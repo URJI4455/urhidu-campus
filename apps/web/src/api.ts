@@ -88,3 +88,55 @@ export async function fetchImage(id: string): Promise<Blob> {
   if (!response.ok) throw new Error("Image could not be loaded.");
   return response.blob();
 }
+
+export function adminBusinessImageUrl(id: string) {
+  return `${API}/admin/services/businesses/${encodeURIComponent(id)}/image`;
+}
+export function adminServiceFileUrl(id: string, kind: string) {
+  return `${API}/admin/services/orders/${encodeURIComponent(id)}/files/${encodeURIComponent(kind)}`;
+}
+export function businessImageUrl(id: string) {
+  return `${API}/services/business-image/${encodeURIComponent(id)}`;
+}
+
+export function submitServiceOrder<T>(
+  data: FormData,
+  onProgress: (percent: number) => void,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API}/services/orders`);
+    xhr.withCredentials = true;
+    xhr.timeout = DEFAULT_REQUEST_TIMEOUT_MS;
+    if (csrfToken) xhr.setRequestHeader("X-CSRF-Token", csrfToken);
+    xhr.setRequestHeader(
+      "X-Idempotency-Key",
+      String(data.get("idempotencyKey")),
+    );
+    xhr.upload.addEventListener("progress", (e) => {
+      if (e.lengthComputable)
+        onProgress(Math.round((e.loaded / e.total) * 100));
+    });
+    xhr.addEventListener("load", () => {
+      let result: any = {};
+      try {
+        result = JSON.parse(xhr.responseText);
+      } catch {}
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(result as T);
+        return;
+      }
+      const error = new Error(
+        result?.error?.message ?? `Request failed (${xhr.status})`,
+      ) as ApiError;
+      error.status = xhr.status;
+      error.code = result?.error?.code;
+      reject(error);
+    });
+    xhr.addEventListener("error", () =>
+      reject(new Error("Upload failed. Please try again.")),
+    );
+    xhr.addEventListener("timeout", () => reject(new RequestTimeoutError()));
+    xhr.send(data);
+  });
+}
