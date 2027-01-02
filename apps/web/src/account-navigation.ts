@@ -111,7 +111,7 @@ const groups: { title: string; entries: Entry[] }[] = [
   },
 ];
 
-export function accountNavigation(): string {
+export function accountNavigation(affiliateAvailable = false): string {
   return `<nav class="account-navigation" aria-label="Account navigation">${groups
     .map(
       (group) =>
@@ -125,7 +125,7 @@ export function accountNavigation(): string {
           )
           .join("")}</div></section>`,
     )
-    .join("")}<section class="account-nav-group account-nav-session"><div class="account-nav-list"><button class="account-nav-row account-signout" type="button" data-account-signout>
+    .join("")}${affiliateAvailable ? `<section class="account-nav-group"><h2>Campus Programs</h2><div class="account-nav-list"><a class="account-nav-row" href="/?page=affiliate-dashboard" data-account-destination="affiliate-dashboard"><span class="account-nav-icon" aria-hidden="true"><i class="bi bi-people"></i></span><span class="account-nav-label"><strong>Affiliate dashboard</strong><small>Referral link, wallet and withdrawals</small></span><span aria-hidden="true" class="account-nav-arrow">›</span></a></div></section>` : ""}<section class="account-nav-group account-nav-session"><div class="account-nav-list"><button class="account-nav-row account-signout" type="button" data-account-signout>
         <span class="account-nav-icon" aria-hidden="true"><i class="bi bi-box-arrow-right"></i></span>
         <span class="account-nav-label"><strong>Sign out</strong></span>
         <span aria-hidden="true" class="account-nav-arrow">›</span></button></div></section></nav>`;
@@ -235,7 +235,7 @@ export function organizeAccountNavigation(
     if (entry.id === "installation") container.append(install!);
     else container.append(destinations[entry.id]!);
   } else {
-    container.innerHTML = accountNavigation();
+    container.innerHTML = accountNavigation(Boolean(identity?.verified));
     const installRow =
       container.querySelector<HTMLElement>("[data-install-nav]");
     if (installRow) installRow.hidden = !installationSectionAvailable();
