@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { randomBytes } from "node:crypto";
 import { query, transaction } from "../db.js";
 import { requireAuth, requireFounder } from "../auth.js";
 import { identityDigest, normalizeStudentId } from "../security.js";
@@ -349,60 +350,105 @@ export function registerVerificationRoutes(app: FastifyInstance) {
             message: "Describe what information the student needs to provide.",
           },
         });
-      const { rows } = await query<any>(
-        `UPDATE student_verifications SET status=$1,decision_reason_code=$2,additional_info=$3,reviewer_id=$4,reviewed_at=now()
-      WHERE id=$5 AND status IN ('pending','info_requested') RETURNING user_id,attempt_number`,
-        [decision, reasonCode ?? null, info, req.actor!.id, id],
-      );
-      if (!rows[0])
+      const updated = await transaction(async (client) => {
+        const { rows } = await client.query<any>(
+          `UPDATE student_verifications SET status=$1,decision_reason_code=$2,additional_info=$3,reviewer_id=$4,reviewed_at=now()
+           WHERE id=$5 AND status IN ('pending','info_requested') RETURNING user_id,attempt_number`,
+          [decision, reasonCode ?? null, info, req.actor!.id, id],
+        );
+        if (!rows[0]) return null;
+        const application = rows[0];
+        const state = decision === "verified" ? "verified" : decision;
+        await client.query(
+          "UPDATE student_profiles SET verification_status=$1,updated_at=now() WHERE user_id=$2",
+          [state, application.user_id],
+        );
+        await client.query(
+          "UPDATE student_identity_claims SET status=$1 WHERE verification_id=$2",
+          [
+            decision === "verified"
+              ? "verified"
+              : decision === "rejected"
+                ? "rejected"
+                : "pending",
+            id,
+          ],
+        );
+        if (decision === "verified") {
+          await client.query(
+            `INSERT INTO affiliate_accounts(user_id,referral_code)
+             VALUES($1,'AFF-' || upper(substr(encode($2::bytea,'hex'),1,10)))
+             ON CONFLICT(user_id) DO NOTHING`,
+            [application.user_id, randomBytes(5)],
+          );
+          const referral = await client.query<any>(
+            `SELECT r.referred_user_id,r.affiliate_user_id,r.verified_at,
+                    s.active,s.commission_hundredths AS commission_rate_hundredths
+             FROM affiliate_referrals r CROSS JOIN affiliate_program_settings s
+             WHERE r.referred_user_id=$1 AND s.id=true FOR UPDATE OF r`,
+            [application.user_id],
+          );
+          const attribution = referral.rows[0];
+          if (attribution && !attribution.verified_at) {
+            await client.query(
+              "UPDATE affiliate_referrals SET verified_at=now() WHERE referred_user_id=$1",
+              [application.user_id],
+            );
+            const rate = Number(attribution.commission_rate_hundredths);
+            const amount = rate;
+            if (attribution.active && amount > 0) {
+              const inserted = await client.query(
+                `UPDATE affiliate_referrals SET commission_hundredths=$1,commission_rate_hundredths=$2
+                 WHERE referred_user_id=$3 AND commission_hundredths IS NULL RETURNING referred_user_id`,
+                [amount, rate, application.user_id],
+              );
+              if (inserted.rowCount)
+                await client.query(
+                  `INSERT INTO affiliate_wallet_ledger
+                   (affiliate_user_id,entry_type,amount_hundredths,referral_user_id,commission_rate_hundredths,description)
+                   VALUES($1,'commission',$2,$3,$2,'Verified student referral')
+                   ON CONFLICT(referral_user_id) WHERE entry_type='commission' DO NOTHING`,
+                  [attribution.affiliate_user_id, amount, application.user_id],
+                );
+            }
+          }
+        }
+        await audit(
+          req.actor!.id,
+          `verification.${decision}`,
+          "student_verification",
+          id,
+          "account",
+          reasonCode,
+          {
+            attempt: application.attempt_number,
+            additionalInfo: additionalInfo
+              ? String(additionalInfo).slice(0, 500)
+              : undefined,
+          },
+          client,
+        );
+        await client.query(
+          `INSERT INTO outbox_events(event_type,dedup_key,payload_json) VALUES('verification.decision_made',$1,$2::jsonb) ON CONFLICT DO NOTHING`,
+          [
+            `verification-decision:${id}:${decision}`,
+            JSON.stringify({
+              verificationId: id,
+              userId: application.user_id,
+              decision,
+              reasonCode,
+            }),
+          ],
+        );
+        return true;
+      });
+      if (!updated)
         return reply.code(404).send({
           error: {
             code: "NOT_FOUND",
             message: "Application not found or already decided.",
           },
         });
-      const state = decision === "verified" ? "verified" : decision;
-      await query(
-        "UPDATE student_profiles SET verification_status=$1,updated_at=now() WHERE user_id=$2",
-        [state, rows[0].user_id],
-      );
-      await query(
-        "UPDATE student_identity_claims SET status=$1 WHERE verification_id=$2",
-        [
-          decision === "verified"
-            ? "verified"
-            : decision === "rejected"
-              ? "rejected"
-              : "pending",
-          id,
-        ],
-      );
-      await audit(
-        req.actor!.id,
-        `verification.${decision}`,
-        "student_verification",
-        id,
-        "account",
-        reasonCode,
-        {
-          attempt: rows[0].attempt_number,
-          additionalInfo: additionalInfo
-            ? String(additionalInfo).slice(0, 500)
-            : undefined,
-        },
-      );
-      await query(
-        `INSERT INTO outbox_events(event_type,dedup_key,payload_json) VALUES('verification.decision_made',$1,$2::jsonb) ON CONFLICT DO NOTHING`,
-        [
-          `verification-decision:${id}:${decision}`,
-          JSON.stringify({
-            verificationId: id,
-            userId: rows[0].user_id,
-            decision,
-            reasonCode,
-          }),
-        ],
-      );
       return { message: "Verification decision recorded.", decision };
     },
   );

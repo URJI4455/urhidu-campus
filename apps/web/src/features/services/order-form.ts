@@ -40,6 +40,15 @@ export function clearServiceOrderIdempotencyKey(businessId: string) {
   sessionStorage.removeItem(serviceOrderStorageKey(businessId));
 }
 
+export function formatAppointmentTime(value: string) {
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return value;
+  const hour = Number(match[1]);
+  const minute = match[2];
+  if (hour > 23 || Number(minute) > 59) return value;
+  return `${hour % 12 || 12}:${minute} ${hour < 12 ? "AM" : "PM"}`;
+}
+
 export function mountServiceOrder(
   host: HTMLElement,
   business: ServiceBusiness,
@@ -156,7 +165,8 @@ export function mountServiceOrder(
             "",
           ),
         );
-        for (const slot of result.slots) timeSelect.add(new Option(slot, slot));
+        for (const slot of result.slots)
+          timeSelect.add(new Option(formatAppointmentTime(slot), slot));
       } catch {
         if (request === slotRequest)
           timeSelect.replaceChildren(
@@ -251,16 +261,46 @@ export function mountServiceOrder(
   bindingInput?.addEventListener("change", updateCoverRequirement);
   coverPages?.addEventListener("input", updateCoverRequirement);
   const quote = form.querySelector<HTMLElement>(".order-quote")!;
+  const quoteLines = document.createElement("dl");
+  quoteLines.className = "order-quote-lines";
+  quote.append(quoteLines);
+  const setQuote = (lines: Array<[string, number]>, note = "") => {
+    quoteLines.replaceChildren();
+    for (const [name, amount] of lines) {
+      const row = document.createElement("div");
+      const term = document.createElement("dt");
+      const value = document.createElement("dd");
+      term.textContent = name;
+      value.textContent = `${(amount / 100).toFixed(2)} ETB`;
+      row.append(term, value);
+      quoteLines.append(row);
+    }
+    const message = quote.querySelector<HTMLElement>(".order-quote-message");
+    if (message) message.textContent = note;
+  };
+  const note = document.createElement("p");
+  note.className = "order-quote-message";
+  quote.append(note);
   const updateQuote = () => {
     const selected = business.prices.find((price) => price.id === select.value);
     if (!selected) {
-      quote.textContent = "Choose a service to see your estimate.";
+      quoteLines.replaceChildren();
+      note.textContent = "Choose a service to see your estimate.";
       return;
     }
     if (!isPrinting) {
-      quote.textContent =
-        `Service price ${(selected.hundredths / 100).toFixed(2)} ETB. ` +
-        "Your 30.00 ETB initial payment is calculated at submission.";
+      const total = selected.hundredths + 1000;
+      const upfront = Math.min(total, 3000);
+      setQuote(
+        [
+          ["Barbershop service", selected.hundredths],
+          ["Campus platform fee", 1000],
+          ["Calculated total", total],
+          ["Upfront payment", upfront],
+          ["Remaining balance", Math.max(0, total - upfront)],
+        ],
+        "The upfront payment includes the platform fee and barber advance.",
+      );
       return;
     }
     const pages = Number(
@@ -276,7 +316,8 @@ export function mountServiceOrder(
       !Number.isSafeInteger(covers) ||
       covers < 0
     ) {
-      quote.textContent = "Enter a valid page count to see the estimate.";
+      quoteLines.replaceChildren();
+      note.textContent = "Enter a valid page count to see the estimate.";
       return;
     }
     const binding = Boolean(
@@ -292,21 +333,20 @@ export function mountServiceOrder(
       (binding ? 5000 : 0);
     const delivery = collectionMethod === "delivery";
     const minimum = base + (delivery ? 900 : 0);
-    const maximum = base + (delivery ? 900 : 0);
-    const range =
-      minimum === maximum
-        ? `${(minimum / 100).toFixed(2)} ETB`
-        : `${(minimum / 100).toFixed(2)}–${(maximum / 100).toFixed(2)} ETB`;
     const upfrontMinimum = Math.ceil(minimum / 2);
-    const upfrontMaximum = Math.ceil(maximum / 2);
-    const upfrontRange =
-      upfrontMinimum === upfrontMaximum
-        ? `${(upfrontMinimum / 100).toFixed(2)} ETB`
-        : `${(upfrontMinimum / 100).toFixed(2)}–${(upfrontMaximum / 100).toFixed(2)} ETB`;
-    quote.textContent =
-      `Estimated total: ${range}. ` +
-      `Estimated 50% upfront: ${upfrontRange}.` +
-      (delivery ? " Includes 9.00 ETB delivery." : "");
+    setQuote(
+      [
+        ["Printing service", pages * selected.hundredths],
+        ["Campus platform fee", pages * 100 + 150],
+        ["Color cover", covers * 2000],
+        ["Binding", binding ? 5000 : 0],
+        ["Delivery", delivery ? 900 : 0],
+        ["Calculated total", minimum],
+        ["Upfront payment", upfrontMinimum],
+        ["Remaining balance", minimum - upfrontMinimum],
+      ],
+      "Final amounts are confirmed when the order is submitted.",
+    );
   };
   form.querySelectorAll("input, select").forEach((element) => {
     element.addEventListener("input", updateQuote);

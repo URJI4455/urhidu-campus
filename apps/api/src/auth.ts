@@ -271,6 +271,20 @@ export function registerAuthRoutes(app: import("fastify").FastifyInstance) {
       );
       const userId = rows[0].id;
       await query("INSERT INTO student_profiles(user_id) VALUES($1)", [userId]);
+      const referralCode = String(body?.referralCode ?? "")
+        .trim()
+        .toUpperCase();
+      if (/^AFF-[A-F0-9]{10}$/.test(referralCode)) {
+        await query(
+          `INSERT INTO affiliate_referrals(referred_user_id,affiliate_user_id,referral_code)
+           SELECT $1,a.user_id,a.referral_code
+           FROM affiliate_accounts a CROSS JOIN affiliate_program_settings s
+           WHERE a.referral_code=$2 AND a.status='active' AND s.id=true AND s.active
+             AND a.user_id<>$1
+           ON CONFLICT(referred_user_id) DO NOTHING`,
+          [userId, referralCode],
+        );
+      }
       await query("INSERT INTO notification_preferences(user_id) VALUES($1)", [
         userId,
       ]);

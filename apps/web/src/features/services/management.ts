@@ -463,16 +463,19 @@ export function bindManagement(data: any, refresh: () => void) {
     });
 }
 export function studentOrdersView(orders: any[]) {
-  return `<section class="panel"><h2>Service orders</h2><div id="student-service-orders">${orderList(orders)}</div></section>`;
+  return `<section class="panel"><h2>Service orders</h2><div id="student-service-orders">${orders.map((o:any)=>`<article class="manager-order"><div><strong>${esc(o.order_reference)}</strong><p>${esc(o.business_snapshot?.name)} · ${esc(o.student_snapshot?.fullName)}</p><small>${esc(new Date(o.created_at).toLocaleString())}</small></div><div class="manager-order-actions">${badge(o.payment_status)} ${badge(o.fulfillment_status||"submitted")} ${button("View details","data-order-detail",o.id)} ${button("Download receipt","data-order-receipt",o.id)}</div></article>`).join("")||"<p>No service orders yet.</p>"}</div></section>`;
 }
 export function bindStudentOrders(orders: any[]) {
   document
     .querySelector("#student-service-orders")
     ?.addEventListener("click", (e) => {
-      const id = (e.target as HTMLElement).closest<HTMLElement>(
+      const target=(e.target as HTMLElement).closest<HTMLElement>(
         "[data-order-detail]",
-      )?.dataset.orderDetail;
+      );
+      const receipt=(e.target as HTMLElement).closest<HTMLElement>("[data-order-receipt]");
+      const id = target?.dataset.orderDetail ?? receipt?.dataset.orderReceipt;
       const order = orders.find((o) => o.id === id);
-      if (order) openOrder(order, () => {}, false);
+      if (order && receipt) void downloadReceipt(orderReceipt(order)).catch((e)=>console.error(e));
+      else if (order) openOrder(order, () => {}, false);
     });
 }

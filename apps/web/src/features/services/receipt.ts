@@ -27,6 +27,12 @@ export type ServiceReceipt = {
   fulfillmentStatus?: string;
 };
 const etb = (n: number) => (n / 100).toFixed(2) + " ETB";
+const appointmentTime = (value: string) => {
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return value;
+  const hour = Number(match[1]);
+  return `${hour % 12 || 12}:${match[2]} ${hour < 12 ? "AM" : "PM"}`;
+};
 export function receiptText(r: ServiceReceipt) {
   return [
     "URHIDU Campus • Service receipt",
@@ -107,7 +113,7 @@ export function orderReceipt(o: any): ServiceReceipt {
     service: [
       b.service_name ?? p.serviceName,
       barber
-        ? [d.appointmentDate, d.appointmentTime].join(" ")
+      ? [d.appointmentDate, appointmentTime(String(d.appointmentTime ?? ""))].join(" ")
         : d.pages + " pages",
     ]
       .filter(Boolean)

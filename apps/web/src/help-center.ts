@@ -515,7 +515,8 @@ export function helpCenterView(categoryId: string | null): string {
       }
       <h3>Frequently Asked Questions</h3>
       ${category.faqs.map((faq) => details(faq.question, `<p>${formatAnswer(faq.answer)}</p>`)).join("")}
-    </section>`;
+    </section>
+    <section class="help-content contact-support"><h2>Contact Support</h2><p>Get direct assistance from the Campus support team.</p><p><strong>Telegram:</strong> @urjii_ab4455</p></section>`;
 }
 
 function formatAnswer(answer: string) {

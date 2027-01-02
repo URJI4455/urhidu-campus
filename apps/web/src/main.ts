@@ -28,6 +28,8 @@ import "./style.css";
 import "./features/services/management.css";
 import { bindBusinessPhotos } from "./features/services/business-photos";
 import { adminPanelFromLocation, adminSectionUrl } from "./admin-navigation";
+import { captureReferral, clearPendingReferralCode, pendingReferralCode } from "./affiliate-attribution";
+import { affiliateAdminView, affiliateDashboardView, bindAffiliateAdmin, bindAffiliatePage } from "./affiliate";
 import { landingPage, mountLanding } from "./features/landing/LandingPage";
 import { maintenancePage } from "./features/maintenance/MaintenancePage";
 import { initializeTheme, syncThemeControls } from "./theme";
@@ -38,7 +40,7 @@ import {
   mountServiceOrder,
   serviceOrderContextPath,
 } from "./features/services/order-form";
-import { downloadReceipt, orderReceipt } from "./features/services/receipt";
+import { orderReceipt } from "./features/services/receipt";
 import { businessArt, managementView, bindManagement, studentOrdersView, bindStudentOrders } from "./features/services/management";
 import {
   notify,
@@ -66,6 +68,8 @@ const root = document.querySelector<HTMLDivElement>("#app")!;
 let actor: Actor | null = null;
 let serviceManagementData: any;
 let studentServiceOrders: any[] = [];
+let affiliateDashboard: any;
+let affiliateAdminData: any;
 let page = "home";
 let loading = false;
 let renderPending = false;
@@ -85,6 +89,7 @@ let unmountLanding: (() => void) | undefined;
 let maintenanceState: "unknown" | "off" | "on" = "unknown";
 let maintenanceAdminAccess = false;
 initializeTheme();
+captureReferral();
 
 async function refreshMaintenanceStatus() {
   try {
@@ -320,8 +325,10 @@ async function register(form: FormData) {
       email: form.get("email"),
       username: form.get("username"),
       password: form.get("password"),
+      referralCode: pendingReferralCode(),
     }),
   });
+  clearPendingReferralCode();
   if (!data.devVerificationUrl) {
     page = "signin";
     history.replaceState(null, "", "/?page=signin");
@@ -350,9 +357,9 @@ async function logout() {
   setPage("signin");
 }
 function homeView() {
-  return `${heading("HARAMAYA UNIVERSITY", "What are you looking for today?", "A simple way to find useful items and connect with other verified students.")}
+  return `${heading("HARAMAYA UNIVERSITY", "What are you looking for today?", "A simple way to buy, sell, find services, and connect with verified students across campus.")}
   <div class="service-grid"><button class="service-card market-card" data-page="marketplace"><span class="service-icon">▣</span><span class="eyebrow">BUY · SELL · BORROW</span><h2>Marketplace</h2><p>Discover things students are selling, lending, or looking for.</p><span class="card-cta">Explore Marketplace <b>→</b></span></button><button class="service-card lost-card" data-page="lost-found"><span class="service-icon">⌕</span><span class="eyebrow">LOST · FOUND · REUNITE</span><h2>Lost & Found</h2><p>Report a lost or found item, or check for a possible match.</p><span class="card-cta">Open Lost & Found <b>→</b></span></button><button class="service-card" data-page="barbershop"><span class="service-icon">✂</span><span class="eyebrow">BOOK · PAY · ATTEND</span><h2>Barbershop</h2><p>Choose a Campus barbershop, appointment and service.</p><span class="card-cta">Find a barbershop <b>→</b></span></button><button class="service-card" data-page="printing"><span class="service-icon">▧</span><span class="eyebrow">PRINT · BIND · COLLECT</span><h2>Printing</h2><p>Upload documents and order printing from a Campus provider.</p><span class="card-cta">Find a printing business <b>→</b></span></button></div>
-  <section class="info-strip"><span class="info-dot"></span><p>Campus connects students. You arrange communication, payments, and handovers directly with each other.</p></section>`;
+  `;
 }
 async function serviceDirectoryView(category: "barbershop"|"printing") {
   const d = await api<any>(`/services/${category}`);
@@ -431,11 +438,10 @@ async function serviceOrderView(businessId: string) {
               <div><dt>${d.business.category==="printing"?"Collection method":"Appointment"}</dt><dd>${collectionMethod}</dd></div>
               <div><dt>Payment status</dt><dd>${esc(order.payment_status)}</dd></div>
             </dl></section>
-            <div class="button-row"><button type="button" class="button primary" id="download-service-receipt">Download receipt</button><button type="button" class="button secondary" data-page="home">Go to Home</button></div>
-            <p class="service-receipt-saved" role="status">Your receipt is ready to download or save from this page.</p>
+            <div class="button-row"><button type="button" class="button primary" data-page="my-activity">My activity and receipts</button><button type="button" class="button secondary" data-page="home">Go to Home</button></div>
           </section>`;
           host.querySelector<HTMLElement>('[data-page="home"]')?.addEventListener("click",()=>setPage("home"));
-          host.querySelector("#download-service-receipt")?.addEventListener("click",()=>void downloadReceipt(receipt).catch(error=>notifyError(error)));
+          host.querySelector<HTMLElement>('[data-page="my-activity"]')?.addEventListener("click",()=>setPage("my-activity"));
         });
     });
   }};
@@ -537,7 +543,7 @@ async function accountView() {
           ? `<div class="callout"><strong>Your available submission attempts have been used.</strong> Your application history is shown above. No further submission is currently available.</div>`
           : `<div class="callout"><strong>Step 2: Verify that you are a Haramaya University student.</strong> Email verification only confirms access to your email. Complete this form with the details on your HU ID card and upload clear photos of both sides. Accepted image formats: JPEG, PNG, or WebP; maximum 5 MB each.</div>
     <form id="verification-form" class="form-grid"><label>University<select name="universityId" id="uni-select" required></select></label><label>Campus<select name="campusId" id="campus-select" required></select></label><label>Department / academic unit<select name="academicUnitId" id="unit-select" required disabled><option value="">Choose a campus first</option></select></label><label>Batch<select name="batch" required>${["1st Year", "2nd Year", "3rd Year", "4th Year", "5th Year", "6th Year", "GC"].map((x) => `<option ${previous?.batch === x ? "selected" : ""}>${x}</option>`).join("")}</select></label><label>Full name on your ID card<input name="fullName" value="${esc(previous?.full_name_private ?? "")}" required /></label><label>Student ID number<input name="studentId" value="${esc(previous?.student_id_normalized ?? "")}" required /></label><label>Phone number (+251...)<input name="phone" value="${esc(previous?.phone_e164_private ?? "")}" placeholder="+2519XXXXXXXX" pattern="\\+251[0-9]{9}" required /></label><label>ID card front<input name="idFront" type="file" accept="image/jpeg,image/png,image/webp" required /></label><label>ID card back<input name="idBack" type="file" accept="image/jpeg,image/png,image/webp" required /></label><button class="button primary span-2" type="submit">Submit for review</button></form>`;
-  return `${heading("YOUR ACCOUNT", "Account & verification", `Signed in as ${data.actor.email}`)}<section class="panel"><h2>Restrictions & appeals</h2>${safeRestrictions.map((r: any) => `<div class="history-row"><div><strong>${esc(r.restriction_code.replaceAll("_", " "))}</strong><p>${esc(r.reason_code)}${r.reason_text ? ` · ${esc(r.reason_text)}` : ""}</p><small>${r.expires_at ? `Expires ${new Date(r.expires_at).toLocaleString()}` : "No expiry set"}</small></div>${r.appealPending ? `<span>Appeal pending</span>` : `<button class="button secondary" data-appeal-target="${r.id}">Appeal</button>`}</div>`).join("") || `<p>No active account restrictions.</p>`}<form id="student-appeal-form" class="form-stack" hidden><input type="hidden" name="targetId"/><input type="hidden" name="targetType" value="account_restriction"/><label>Explain your appeal<textarea name="message" maxlength="2000" required></textarea></label><button class="button primary">Submit appeal</button></form></section><div class="account-grid"><section class="panel"><h2>Student verification</h2><p class="muted">Current status: <strong class="status">${esc(statusLabel(data.actor.verificationStatus))}</strong></p>${apps.applications.map((a: any) => `<div class="history-row"><span>${esc(statusLabel(a.status))}</span><small>${new Date(a.created_at).toLocaleDateString()}</small><p>${esc(a.decision_reason_code ?? "")}${a.additional_info ? ` · ${esc(a.additional_info)}` : ""}</p></div>`).join("")}${form}</section><section class="panel"><h2>Profile</h2>${data.actor.avatar_media_id ? `<img class="profile-avatar" data-media-id="${esc(data.actor.avatar_media_id)}" alt="Profile avatar"/>` : ""}<form id="profile-form" class="form-stack"><label>Username<input name="username" value="${esc(data.actor.username_display)}" minlength="3" maxlength="20" /></label><label>Short bio<textarea name="bio" maxlength="100" rows="3">${esc(data.actor.bio ?? "")}</textarea><small>100 characters maximum.</small></label><label>Profile photo<input name="avatar" type="file" accept="image/jpeg,image/png,image/webp" /></label><button class="button secondary">Save profile</button></form><hr/><h3>Notification email settings</h3><form id="notification-preferences" class="form-stack"><label><input type="checkbox" name="emailLfMatches" ${safePreferences.email_lf_matches ? "checked" : ""}/> Email me about possible Lost & Found matches</label><label><input type="checkbox" name="emailExpirations" ${safePreferences.email_expirations ? "checked" : ""}/> Email me about content expiration</label><button class="button secondary">Save notification settings</button></form><hr/><h3>Change password</h3><form id="change-password" class="form-stack"><label>Current password<input type="password" name="currentPassword" autocomplete="current-password" required/></label><label>New password<input type="password" name="password" minlength="8" autocomplete="new-password" required/></label><button class="button secondary">Change password</button></form><hr/><h3>Active sessions</h3><button class="button secondary" id="revoke-other-sessions">Sign out other devices</button>${safeSessions.map((s: any) => `<div class="history-row"><span>${esc(s.browser ?? "Browser")} · ${esc(s.os ?? "Unknown OS")} (${esc(s.device_type)})</span><small>Active ${new Date(s.last_active_at).toLocaleString()}</small>${s.id !== data.actor.current_session_id ? `<button class="link-button" data-revoke-session="${s.id}">Sign out</button>` : ""}</div>`).join("")}<hr/><button class="button secondary" data-page="my-activity">My activity</button><button class="button secondary" data-page="notifications">Notifications</button><button class="button danger-outline" data-page="delete-account">Delete account</button></section></div>`;
+  return `${heading("YOUR ACCOUNT", "Account & verification", `Signed in as ${data.actor.email}`)}<section class="panel"><h2>Restrictions & appeals</h2>${safeRestrictions.map((r: any) => `<div class="history-row"><div><strong>${esc(r.restriction_code.replaceAll("_", " "))}</strong><p>${esc(r.reason_code)}${r.reason_text ? ` · ${esc(r.reason_text)}` : ""}</p><small>${r.expires_at ? `Expires ${new Date(r.expires_at).toLocaleString()}` : "No expiry set"}</small></div>${r.appealPending ? `<span>Appeal pending</span>` : `<button class="button secondary" data-appeal-target="${r.id}">Appeal</button>`}</div>`).join("") || `<p>No active account restrictions.</p>`}<form id="student-appeal-form" class="form-stack" hidden><input type="hidden" name="targetId"/><input type="hidden" name="targetType" value="account_restriction"/><label>Explain your appeal<textarea name="message" maxlength="2000" required></textarea></label><button class="button primary">Submit appeal</button></form></section><div class="account-grid"><section class="panel"><h2>Student verification</h2><p class="muted">Current status: <strong class="status">${esc(statusLabel(data.actor.verificationStatus))}</strong></p>${apps.applications.map((a: any) => `<div class="history-row"><span>${esc(statusLabel(a.status))}</span><small>${new Date(a.created_at).toLocaleDateString()}</small><p>${esc(a.decision_reason_code ?? "")}${a.additional_info ? ` · ${esc(a.additional_info)}` : ""}</p></div>`).join("")}${form}</section><section class="panel"><h2>Profile</h2>${data.actor.avatar_media_id ? `<img class="profile-avatar" data-media-id="${esc(data.actor.avatar_media_id)}" alt="Profile avatar"/>` : ""}<form id="profile-form" class="form-stack"><label>Username<input name="username" value="${esc(data.actor.username_display)}" minlength="3" maxlength="20" /></label><label>Short bio<textarea name="bio" maxlength="100" rows="3">${esc(data.actor.bio ?? "")}</textarea><small>100 characters maximum.</small></label><label>Profile photo<input name="avatar" type="file" accept="image/jpeg,image/png,image/webp" /></label><button class="button secondary">Save profile</button></form><hr/><h3>Notification email settings</h3><form id="notification-preferences" class="form-stack"><label><input type="checkbox" name="emailLfMatches" ${safePreferences.email_lf_matches ? "checked" : ""}/> Email me about possible Lost & Found matches</label><label><input type="checkbox" name="emailExpirations" ${safePreferences.email_expirations ? "checked" : ""}/> Email me about content expiration</label><button class="button secondary">Save notification settings</button></form><hr/><h3>Change password</h3><form id="change-password" class="form-stack"><label>Current password<input type="password" name="currentPassword" autocomplete="current-password" required/></label><label>New password<input type="password" name="password" minlength="8" autocomplete="new-password" required/></label><button class="button secondary">Change password</button></form><hr/><h3>Active sessions</h3><button class="button secondary" id="revoke-other-sessions">Sign out other devices</button>${safeSessions.map((s: any) => `<div class="history-row"><span>${esc(s.browser ?? "Browser")} · ${esc(s.os ?? "Unknown OS")} (${esc(s.device_type)})</span><small>Active ${new Date(s.last_active_at).toLocaleString()}</small>${s.id !== data.actor.current_session_id ? `<button class="link-button" data-revoke-session="${s.id}">Sign out</button>` : ""}</div>`).join("")}<hr/><button class="button secondary" data-page="my-activity">My activity</button>${data.actor.verificationStatus === "verified" ? `<button class="button secondary" data-page="affiliate-dashboard">Affiliate dashboard</button>` : ""}<button class="button secondary" data-page="notifications">Notifications</button><button class="button danger-outline" data-page="delete-account">Delete account</button></section></div>`;
 }
 async function createListingView() {
   const cats = await api<any>("/categories?module=marketplace");
@@ -625,6 +631,7 @@ async function adminView() {
     ["reference", "Reference Catalogue"],
     ["platform-settings", "Platform Settings"],
     ["service-management", "Service Management"],
+    ...(actor?.role === "Founder" ? [["affiliates", "Affiliate Program"]] : []),
     ["marketplace", "Marketplace"],
     ["lost-found", "Lost & Found"],
     ["analytics", "Analytics"],
@@ -742,6 +749,9 @@ async function adminView() {
   } else if (panel === "service-management") {
     serviceManagementData=await api<any>("/admin/services");
     content=managementView(serviceManagementData);
+  } else if (panel === "affiliates") {
+    affiliateAdminData = await api<any>("/admin/affiliates");
+    content = affiliateAdminView(affiliateAdminData);
   } else if (panel === "platform-settings") {
     const d = await api<any>("/admin/platform-settings");
     const cooldown =
@@ -977,6 +987,7 @@ async function render() {
         "printing",
         "business-profile",
         "service-order",
+        "affiliate-dashboard",
       ].includes(page)
     )
       page = "home";
@@ -1006,6 +1017,10 @@ async function render() {
       else if (page === "create-listing") content = await createListingView();
       else if (page === "create-report") content = await createReportView();
       else if (page === "my-activity") content = await myActivityView();
+      else if (page === "affiliate-dashboard") {
+        affiliateDashboard = await api<any>("/me/affiliate");
+        content = affiliateDashboardView(affiliateDashboard);
+      }
       else if (page === "notifications") content = await notificationsView();
       else if (page === "matches") content = await matchesView();
       else if (page === "delete-account") content = await deleteAccountView();
@@ -1041,6 +1056,8 @@ function bindPage() {
   bindLandingReport(root);
   bindFeedbackInbox(root, () => void render());
   if (page==="admin" && adminPanelFromLocation()==="service-management") bindManagement(serviceManagementData,()=>void render());
+  if (page==="admin" && adminPanelFromLocation()==="affiliates") bindAffiliateAdmin(()=>void render());
+  if (page==="affiliate-dashboard") bindAffiliatePage(affiliateDashboard,()=>void render());
   if (page==="my-activity") bindStudentOrders(studentServiceOrders);
   const restrictionsPanel =
     page === "account"

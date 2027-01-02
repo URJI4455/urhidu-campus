@@ -192,6 +192,7 @@ export function drawReceipt(
     false,
     1100,
   );
-  box(64, 1650, 1112, 2, line);
-  text("URHIDU Campus  ·  Service receipt", 64, 1693, 20, muted, false, 800);
+  box(64, 1634, 1112, 2, line);
+  text("Copyright © 2027 URHIDU Campus. All rights reserved.", 64, 1668, 17, muted, false, 760);
+  text("Need help? Telegram Support: @urjii_ab4455", 64, 1698, 17, muted, false, 760);
 }
