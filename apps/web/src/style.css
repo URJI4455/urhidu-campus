@@ -189,14 +189,14 @@ select:focus-visible {
   margin: 0;
   max-width: 440px;
 }
-.printing-business-card,
-.printing-profile {
+.provider-business-card,
+.provider-profile {
   overflow: hidden;
   padding: 0;
   background: var(--surface);
 }
-.printing-card-art,
-.printing-profile-hero,
+.provider-card-art,
+.provider-profile-hero,
 .service-order-banner {
   display: flex;
   align-items: center;
@@ -206,12 +206,18 @@ select:focus-visible {
     linear-gradient(120deg, #082552, #125cb8 58%, #0a3475);
   color: #fff;
 }
-.printing-card-art {
+.provider-card-art {
   min-height: 160px;
   padding: 22px;
   justify-content: space-between;
 }
-.printing-business-icon {
+.provider-card-art.barbershop,
+.provider-profile-hero.barbershop {
+  background:
+    radial-gradient(ellipse at 85% 20%, rgba(73, 220, 184, .36), transparent 38%),
+    linear-gradient(120deg, #063e40, #087d77 58%, #07554e);
+}
+.provider-business-icon {
   display: inline-grid;
   place-items: center;
   flex: 0 0 auto;
@@ -236,101 +242,101 @@ select:focus-visible {
   font-weight: 750;
   white-space: nowrap;
 }
-.printing-card-content {
+.provider-card-content {
   display: grid;
   gap: 12px;
   padding: 22px;
 }
-.printing-card-content h2,
-.printing-profile-hero h2,
+.provider-card-content h2,
+.provider-profile-hero h2,
 .service-order-banner h2 {
   margin: 0;
   color: var(--ink);
 }
-.printing-card-content > p,
-.printing-profile-hero p,
+.provider-card-content > p,
+.provider-profile-hero p,
 .service-order-banner p {
   margin: 0;
   color: var(--muted);
   line-height: 1.5;
 }
-.printing-card-content .printing-tagline {
+.provider-card-content .provider-tagline {
   color: var(--brand-deep);
   font-weight: 650;
 }
-.printing-card-meta {
+.provider-card-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   color: var(--ink);
   font-size: 14px;
 }
-.printing-profile-hero {
+.provider-profile-hero {
   min-height: 170px;
   padding: 28px;
 }
-.printing-profile-hero h2,
-.printing-profile-hero p,
+.provider-profile-hero h2,
+.provider-profile-hero p,
 .service-order-banner h2,
 .service-order-banner p {
   color: #fff;
 }
-.printing-profile-hero p {
+.provider-profile-hero p {
   margin-top: 5px;
 }
-.printing-profile-sections {
+.provider-profile-sections {
   display: grid;
   gap: 14px;
   padding: 22px;
 }
-.printing-detail-card {
+.provider-detail-card {
   border: 1px solid var(--brand-line);
   border-radius: 14px;
   padding: 18px;
   background: var(--surface);
 }
-.printing-detail-card h3 {
+.provider-detail-card h3 {
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 0 0 12px;
   font-size: 17px;
 }
-.printing-detail-card h3 span {
+.provider-detail-card h3 span {
   color: var(--brand-deep);
 }
-.printing-detail-card p {
+.provider-detail-card p {
   color: var(--ink);
   line-height: 1.55;
   margin: 0;
 }
-.printing-detail-card dl,
-.printing-price-list {
+.provider-detail-card dl,
+.provider-price-list {
   display: grid;
   gap: 8px;
   margin: 0;
 }
-.printing-detail-card dl > div,
-.printing-price-list li {
+.provider-detail-card dl > div,
+.provider-price-list li {
   display: flex;
   justify-content: space-between;
   gap: 14px;
 }
-.printing-detail-card dt,
-.printing-detail-card dd {
+.provider-detail-card dt,
+.provider-detail-card dd {
   margin: 0;
 }
-.printing-detail-card dd {
+.provider-detail-card dd {
   text-align: right;
 }
-.printing-price-list {
+.provider-price-list {
   list-style: none;
   padding: 0;
 }
-.printing-profile-order {
+.provider-profile-order {
   width: 100%;
 }
-.printing-back {
+.provider-profile-back {
   margin: 0 0 12px;
 }
 .service-order-back {
@@ -1466,22 +1472,22 @@ tbody tr:last-child td {
     min-height: 230px;
     padding: 22px;
   }
-  .printing-card-art {
+  .provider-card-art {
     min-height: 130px;
   }
-  .printing-profile-hero,
+  .provider-profile-hero,
   .service-order-banner {
     padding: 20px;
     gap: 12px;
   }
-  .printing-profile-hero .service-provider-badge,
+  .provider-profile-hero .service-provider-badge,
   .service-order-banner .service-provider-badge {
     margin-left: 0;
   }
-  .printing-profile-sections {
+  .provider-profile-sections {
     padding: 14px;
   }
-  .printing-detail-card {
+  .provider-detail-card {
     padding: 14px;
   }
   .service-upload-grid {

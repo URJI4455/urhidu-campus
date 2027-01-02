@@ -18,6 +18,10 @@ export type StudentDetails = {
   campus: string;
 };
 
+export function serviceOrderContextPath(businessId: string) {
+  return `/services/order-context?businessId=${encodeURIComponent(businessId)}`;
+}
+
 export function serviceOrderStorageKey(businessId: string) {
   return `campus-service-order-key:${businessId}`;
 }
@@ -47,7 +51,7 @@ export function mountServiceOrder(
       <span class="service-order-icon" aria-hidden="true">${isPrinting ? "▧" : "✂"}</span>
       <div><p class="eyebrow">${isPrinting ? "PRINTING" : "BARBERSHOP"}</p><h2 class="service-order-business-name"></h2>
       <p class="service-order-tagline"></p></div>
-      <span class="service-provider-badge">Campus provider</span>
+      <span class="service-provider-badge">${isPrinting ? "Campus provider" : "Appointments available"}</span>
     </header>
     <div class="order-prefill"><h3>Your information</h3><p class="student-details"></p></div>
     <section class="service-order-section">

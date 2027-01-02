@@ -33,6 +33,7 @@ import { brandLockup } from "./brand";
 import {
   clearServiceOrderIdempotencyKey,
   mountServiceOrder,
+  serviceOrderContextPath,
 } from "./features/services/order-form";
 import { downloadReceipt } from "./features/services/receipt";
 import {
@@ -348,52 +349,51 @@ function homeView() {
 }
 async function serviceDirectoryView(category: "barbershop"|"printing") {
   const d = await api<any>(`/services/${category}`);
-  const title = category === "barbershop" ? "Barbershops" : "Printing businesses";
-  return `${heading(category === "barbershop" ? "BARBERSHOP" : "PRINTING", title, "Choose a published Campus provider.")}
-  <div class="service-grid">${d.businesses.map((b:any)=> category === "printing" ? `
-    <article class="panel printing-business-card">
-      <div class="printing-card-art"><span class="printing-business-icon" aria-hidden="true">▧</span><span class="service-provider-badge">Campus provider</span></div>
-      <div class="printing-card-content"><h2>${esc(b.name)}</h2><p class="printing-tagline">${esc(b.tagline || "Fast · Quality · Affordable")}</p>
-        <div class="printing-card-meta"><span>⌖ ${esc(b.location || "Location to be confirmed")}</span><span>◷ ${esc(b.hours || "Hours not provided")}</span></div>
-        <p>${esc(b.description || "")}</p><div class="button-row">
+  const isPrinting = category === "printing";
+  const label = isPrinting ? "Printing" : "Barbershop";
+  const title = isPrinting ? "Printing businesses" : "Campus barbershops";
+  const icon = isPrinting ? "▧" : "✂";
+  const cta = isPrinting ? "Order" : "Book appointment";
+  return `${heading(label.toUpperCase(), title, "Choose a published Campus provider.")}
+  <div class="service-grid">${d.businesses.map((b:any)=>`
+    <article class="panel provider-business-card">
+      <div class="provider-card-art ${category}"><span class="provider-business-icon" aria-hidden="true">${icon}</span><span class="service-provider-badge">${isPrinting?"Campus provider":"Appointments available"}</span></div>
+      <div class="provider-card-content"><h2>${esc(b.name)}</h2><p class="provider-tagline">${esc(b.description || (isPrinting?"Fast · Quality · Affordable":"Professional cuts · Easy booking"))}</p>
+        <div class="provider-card-meta"><span>⌖ ${esc(b.location || "Location to be confirmed")}</span><span>◷ ${esc(b.hours || "Hours not provided")}</span></div>
+        <p>${esc(b.contact || "")}</p><div class="button-row">
           <button class="button secondary" data-page="business-profile" data-business-slug="${esc(b.slug)}">View profile</button>
-          <button class="button primary" data-service-order="${esc(b.id)}">Order</button>
+          <button class="button primary" data-service-order="${esc(b.id)}">${cta}</button>
         </div>
       </div>
-    </article>` : `
-    <article class="panel service-card"><h2>${esc(b.name)}</h2><p>${esc(b.location || "Location to be confirmed")}</p><p>${esc(b.description || "")}</p>
-    <div class="button-row"><button class="button secondary" data-page="business-profile" data-business-slug="${esc(b.slug)}">View profile</button><button class="button primary" data-service-order="${esc(b.id)}">Order</button></div></article>`).join("") || empty("No businesses published", "Campus has not published any providers in this service yet.")}</div>`;
+    </article>`).join("") || empty("No businesses published", "Campus has not published any providers in this service yet.")}</div>`;
 }
 async function businessProfileView(slug: string) {
   const d = await api<any>(`/services/business/${encodeURIComponent(slug)}`);
   const b=d.business;
-  if (b.category !== "printing") {
-    return `${heading("BARBERSHOP", b.name, b.location)}
-    <section class="panel"><p>${esc(b.description || "")}</p><dl><dt>Location</dt><dd>${esc(b.location || "Not provided")}</dd><dt>Business hours</dt><dd>${esc(b.hours || "Not provided")}</dd><dt>Contact</dt><dd>${esc(b.contact || "Not provided")}</dd></dl>
-    <h3>Services & prices</h3><div class="table-wrap"><table><thead><tr><th>Service</th><th>Price</th></tr></thead><tbody>${b.prices.map((p:any)=>`<tr><td>${esc(p.name)}</td><td>${(p.hundredths/100).toFixed(2)} ETB</td></tr>`).join("")}</tbody></table></div>
-    <button class="button primary" data-service-order="${esc(b.id)}">Order</button></section>`;
-  }
-  return `${heading("PRINTING", "Business profile", "Published Campus provider")}
-    <button class="link-button printing-back" data-page="printing">← Back to Printing</button>
-    <section class="printing-profile">
-      <header class="printing-profile-hero"><span class="printing-business-icon" aria-hidden="true">▧</span>
-        <div><h2>${esc(b.name)}</h2><p>${esc(b.tagline || "Fast · Quality · Affordable")}</p></div>
-        <span class="service-provider-badge">Available for orders</span>
+  const isPrinting = b.category === "printing";
+  const serviceLabel = isPrinting ? "printing" : "barbershop";
+  const icon = isPrinting ? "▧" : "✂";
+  return `${heading(isPrinting?"PRINTING":"BARBERSHOP", "Business profile", "Published Campus provider")}
+    <button class="link-button provider-profile-back" data-page="${serviceLabel}">← Back to ${isPrinting?"Printing":"Barbershop"}</button>
+    <section class="provider-profile">
+      <header class="provider-profile-hero ${serviceLabel}"><span class="provider-business-icon" aria-hidden="true">${icon}</span>
+        <div><h2>${esc(b.name)}</h2><p>${esc(b.description || (isPrinting?"Fast · Quality · Affordable":"Professional cuts · Easy booking"))}</p></div>
+        <span class="service-provider-badge">${isPrinting?"Available for orders":"Appointments available"}</span>
       </header>
-      <div class="printing-profile-sections">
-        <section class="printing-detail-card"><h3><span aria-hidden="true">●</span> About Business</h3><p>${esc(b.description || "Printing services for Campus students.")}</p></section>
-        <section class="printing-detail-card"><h3><span aria-hidden="true">▦</span> Business Details</h3>
+      <div class="provider-profile-sections">
+        <section class="provider-detail-card"><h3><span aria-hidden="true">●</span> About Business</h3><p>${esc(b.description || (isPrinting?"Printing services for Campus students.":"Barbershop services for Campus students."))}</p></section>
+        <section class="provider-detail-card"><h3><span aria-hidden="true">▦</span> Business Details</h3>
           <dl><div><dt>⌖ Location</dt><dd>${esc(b.location || "Not provided")}</dd></div><div><dt>◷ Business hours</dt><dd>${esc(b.hours || "Not provided")}</dd></div><div><dt>☎ Contact</dt><dd>${esc(b.contact || "Not provided")}</dd></div></dl>
         </section>
-        <section class="printing-detail-card"><h3><span aria-hidden="true">▦</span> Services & Prices</h3>
-          ${b.prices.length ? `<ul class="printing-price-list">${b.prices.map((p:any)=>`<li><span>${esc(p.name)}</span><strong>${(p.hundredths/100).toFixed(2)} ETB</strong></li>`).join("")}</ul>` : `<p>Prices have not been added yet.</p>`}
+        <section class="provider-detail-card"><h3><span aria-hidden="true">▦</span> Services & Prices</h3>
+          ${b.prices.length ? `<ul class="provider-price-list">${b.prices.map((p:any)=>`<li><span>${esc(p.name)}</span><strong>${(p.hundredths/100).toFixed(2)} ETB</strong></li>`).join("")}</ul>` : `<p>Prices have not been added yet.</p>`}
         </section>
-        <button class="button primary printing-profile-order" data-service-order="${esc(b.id)}">▣ &nbsp; Order from this Business</button>
+        <button class="button primary provider-profile-order" data-service-order="${esc(b.id)}">${isPrinting?"▣ &nbsp; Order from this Business":"✂ &nbsp; Book an appointment"}</button>
       </div>
     </section>`;
 }
 async function serviceOrderView(businessId: string) {
-  const d=await api<any>(`/order-context?businessId=${encodeURIComponent(businessId)}`);
+  const d=await api<any>(serviceOrderContextPath(businessId));
   const hostId="service-order-host";
   const content=`<a class="link-button service-order-back" href="/?page=business-profile&amp;slug=${encodeURIComponent(d.business.slug)}">← Back to Business</a>${heading(d.business.category==="barbershop"?"BARBERSHOP":"PRINTING",d.business.category==="printing"?"Printing Order":"Place an order",d.business.name)}
   <section class="panel" id="${hostId}"></section>`;

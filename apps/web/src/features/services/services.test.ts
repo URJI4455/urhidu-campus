@@ -6,10 +6,16 @@ import {
   clearServiceOrderIdempotencyKey,
   getServiceOrderIdempotencyKey,
   mountServiceOrder,
+  serviceOrderContextPath,
   serviceOrderStorageKey,
 } from "./order-form";
 
 describe("service presentation", () => {
+  it("requests the registered service order-context route", () => {
+    expect(serviceOrderContextPath("business /1"))
+      .toBe("/services/order-context?businessId=business%20%2F1");
+  });
+
   it("renders payment controls and safely displays profile information", () => {
     const host = document.createElement("div");
     mountServiceOrder(host, {
@@ -25,6 +31,23 @@ describe("service presentation", () => {
       .toContain("<img src=x onerror=alert(1)>");
     expect(host.querySelector(".service-order-business-name")?.textContent)
       .toBe("<img src=x>");
+  });
+  it("uses the shared provider order layout with barber appointment fields", () => {
+    const host = document.createElement("div");
+    mountServiceOrder(host, {
+      id: "barber-1", name: "Campus Barber", category: "barbershop",
+      location: "Main Campus", hours: "9:00–18:00", description: "Walk-ins welcome",
+      contact: "0912", prices: [{ id: "cut", name: "Haircut", hundredths: 2500 }],
+    }, {
+      fullName: "Student", phone: "123", email: null, campus: "Campus",
+    }, async () => {});
+
+    expect(host.querySelector(".service-order-banner")).not.toBeNull();
+    expect(host.querySelector(".service-provider-badge")?.textContent)
+      .toBe("Appointments available");
+    expect(host.querySelector("[name=appointmentDate]")).not.toBeNull();
+    expect(host.querySelector("[name=appointmentTime]")).not.toBeNull();
+    expect(host.querySelector("[name=document]")).toBeNull();
   });
   it("shows a quote that matches the server's printing calculation", () => {
     const host = document.createElement("div");
