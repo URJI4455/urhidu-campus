@@ -6,6 +6,7 @@ import { query, transaction } from "../db.js";
 import { audit } from "../audit.js";
 import { deleteObject, putObject } from "../storage.js";
 import { barberInitialPayment, printingQuote } from "../service-pricing.js";
+import { businessRemovalAction } from "../service-business-policy.js";
 
 const PAYMENT_METHODS = new Set(["cbe", "telebirr", "kaafi", "coopay", "cbebirr"]);
 const DOCUMENT_EXTENSIONS = new Set(["pdf","doc","docx","ppt","pptx","txt","rtf","odt"]);
@@ -15,6 +16,11 @@ const MAX_COVER_BYTES = 5 * 1024 * 1024;
 
 function bad(reply: FastifyReply, code: string, message: string, status = 400) {
   return reply.code(status).send({ error: { code, message } });
+}
+
+function isUniqueViolation(error: unknown) {
+  return typeof error === "object" && error !== null &&
+    "code" in error && error.code === "23505";
 }
 
 async function studentSnapshot(client: any, userId: string) {
@@ -75,7 +81,7 @@ export function registerCampusServiceRoutes(app: FastifyInstance) {
           ORDER BY p.name) FILTER (WHERE p.id IS NOT NULL),'[]') AS prices
        FROM campus_service_businesses b
        LEFT JOIN campus_service_prices p ON p.business_id=b.id AND p.active
-       WHERE b.category=$1 AND b.published
+       WHERE b.category=$1 AND b.published AND b.directory_visible
        GROUP BY b.id ORDER BY b.name`,
       [category],
     );
@@ -141,10 +147,16 @@ export function registerCampusServiceRoutes(app: FastifyInstance) {
     if (!PAYMENT_METHODS.has(paymentMethod) || !paymentReference)
       return bad(reply, "INVALID_PAYMENT", "A valid payment method and transaction reference are required.");
 
-    const existing = await query("SELECT * FROM campus_service_orders WHERE idempotency_key=$1 AND student_id=$2", [idempotencyKey, req.actor!.id]);
-    if (existing.rowCount) return { order: existing.rows[0], duplicate: true };
-
     return transaction(async (client) => {
+      await client.query(
+        `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`,
+        [idempotencyKey],
+      );
+      const existing = await client.query(
+        "SELECT * FROM campus_service_orders WHERE idempotency_key=$1 AND student_id=$2",
+        [idempotencyKey, req.actor!.id],
+      );
+      if (existing.rowCount) return { order: existing.rows[0], duplicate: true };
       const student = await studentSnapshot(client, req.actor!.id);
       const businessResult = await client.query(
         `SELECT b.id,b.slug,b.category,b.name,b.location,b.description,b.hours,b.contact,
@@ -280,19 +292,86 @@ export function registerCampusServiceRoutes(app: FastifyInstance) {
     const name=String(b.name??"").trim(),slug=String(b.slug??"").trim().toLowerCase();
     if (!name || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !["barbershop","printing"].includes(b.category))
       return bad(reply,"INVALID_BUSINESS","Name, valid slug and category are required.");
+    let result;
+    try {
+      result=await transaction(async(client)=>{
+        const {rows}=await client.query(
+          `INSERT INTO campus_service_businesses(slug,category,name,location,description,hours,contact,published,directory_visible)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+          [slug,b.category,name,String(b.location??""),String(b.description??""),String(b.hours??""),
+           String(b.contact??""),Boolean(b.published),Boolean(b.directoryVisible)]);
+        await audit(req.actor!.id,"campus_service.business.saved","campus_service_business",rows[0].id,"campus_services");
+        return rows[0];
+      });
+    } catch (error) {
+      if (isUniqueViolation(error))
+        return bad(reply,"SLUG_TAKEN","That business profile link is already in use.",409);
+      throw error;
+    }
+    return reply.code(201).send({business:result});
+  });
+
+  app.patch("/api/v1/admin/services/businesses/:id", { preHandler:requireAuth({ permission:"reference.manage" }) }, async (req,reply) => {
+    const id=String((req.params as any).id??"");
+    const b=req.body as any;
+    const name=String(b.name??"").trim(),slug=String(b.slug??"").trim().toLowerCase();
+    if (!name || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !["barbershop","printing"].includes(b.category))
+      return bad(reply,"INVALID_BUSINESS","Name, valid slug and category are required.");
+    let result;
+    try {
+      result=await transaction(async(client)=>{
+        const previous=await client.query(
+          `SELECT * FROM campus_service_businesses WHERE id=$1 FOR UPDATE`,[id]);
+        if (!previous.rows[0]) return null;
+        const {rows}=await client.query(
+          `UPDATE campus_service_businesses
+           SET slug=$2,category=$3,name=$4,location=$5,description=$6,hours=$7,contact=$8,
+               published=$9,directory_visible=$10,updated_at=now()
+           WHERE id=$1 RETURNING *`,
+          [id,slug,b.category,name,String(b.location??""),String(b.description??""),
+           String(b.hours??""),String(b.contact??""),Boolean(b.published),Boolean(b.directoryVisible)]);
+        await audit(req.actor!.id,"campus_service.business.updated","campus_service_business",id,
+          "campus_services",undefined,{before:previous.rows[0],after:rows[0]},client);
+        return rows[0];
+      });
+    } catch (error) {
+      if (isUniqueViolation(error))
+        return bad(reply,"SLUG_TAKEN","That business profile link is already in use.",409);
+      throw error;
+    }
+    if (!result) return bad(reply,"NOT_FOUND","Business profile not found.",404);
+    return {business:result};
+  });
+
+  app.delete("/api/v1/admin/services/businesses/:id", { preHandler:requireAuth({ permission:"reference.manage" }) }, async (req,reply) => {
+    const id=String((req.params as any).id??"");
     const result=await transaction(async(client)=>{
       const {rows}=await client.query(
-        `INSERT INTO campus_service_businesses(slug,category,name,location,description,hours,contact,published,directory_visible)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
-         ON CONFLICT(slug) DO UPDATE SET category=EXCLUDED.category,name=EXCLUDED.name,location=EXCLUDED.location,
-           description=EXCLUDED.description,hours=EXCLUDED.hours,contact=EXCLUDED.contact,published=EXCLUDED.published,
-           directory_visible=EXCLUDED.directory_visible,updated_at=now() RETURNING *`,
-        [slug,b.category,name,String(b.location??""),String(b.description??""),String(b.hours??""),
-         String(b.contact??""),Boolean(b.published),Boolean(b.directoryVisible)]);
-      await audit(req.actor!.id,"campus_service.business.saved","campus_service_business",rows[0].id,"campus_services");
-      return rows[0];
+        `SELECT * FROM campus_service_businesses WHERE id=$1 FOR UPDATE`,[id]);
+      const business=rows[0];
+      if (!business) return null;
+      const references=await client.query(
+        `SELECT EXISTS(SELECT 1 FROM campus_service_orders WHERE business_id=$1) AS has_orders,
+                EXISTS(SELECT 1 FROM campus_barber_settlements WHERE business_id=$1) AS has_settlements`,
+        [id]);
+      const {has_orders,has_settlements}=references.rows[0];
+      if (businessRemovalAction({hasOrders:has_orders,hasSettlements:has_settlements})==="archive") {
+        const archived=await client.query(
+          `UPDATE campus_service_businesses
+           SET published=false,directory_visible=false,updated_at=now()
+           WHERE id=$1 RETURNING *`,[id]);
+        await audit(req.actor!.id,"campus_service.business.archived","campus_service_business",id,
+          "campus_services",undefined,{before:business,after:{...business,published:false,directory_visible:false}},client);
+        return {business:archived.rows[0],deleted:false,archived:true};
+      }
+      await client.query(`DELETE FROM campus_service_prices WHERE business_id=$1`,[id]);
+      await client.query(`DELETE FROM campus_service_businesses WHERE id=$1`,[id]);
+      await audit(req.actor!.id,"campus_service.business.deleted","campus_service_business",id,
+        "campus_services",undefined,business,client);
+      return {business,deleted:true,archived:false};
     });
-    return reply.code(201).send({business:result});
+    if (!result) return bad(reply,"NOT_FOUND","Business profile not found.",404);
+    return result;
   });
 
   app.post("/api/v1/admin/services/businesses/:id/prices", { preHandler:requireAuth({ permission:"reference.manage" }) }, async (req,reply)=>{

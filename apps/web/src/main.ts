@@ -30,7 +30,10 @@ import { maintenancePage } from "./features/maintenance/MaintenancePage";
 import { initializeTheme, syncThemeControls } from "./theme";
 import { landingReport, bindLandingReport } from "./landing-report";
 import { brandLockup } from "./brand";
-import { mountServiceOrder } from "./features/services/order-form";
+import {
+  clearServiceOrderIdempotencyKey,
+  mountServiceOrder,
+} from "./features/services/order-form";
 import { downloadReceipt } from "./features/services/receipt";
 import {
   notify,
@@ -347,41 +350,103 @@ async function serviceDirectoryView(category: "barbershop"|"printing") {
   const d = await api<any>(`/services/${category}`);
   const title = category === "barbershop" ? "Barbershops" : "Printing businesses";
   return `${heading(category === "barbershop" ? "BARBERSHOP" : "PRINTING", title, "Choose a published Campus provider.")}
-  <div class="service-grid">${d.businesses.map((b:any)=>`
+  <div class="service-grid">${d.businesses.map((b:any)=> category === "printing" ? `
+    <article class="panel printing-business-card">
+      <div class="printing-card-art"><span class="printing-business-icon" aria-hidden="true">▧</span><span class="service-provider-badge">Campus provider</span></div>
+      <div class="printing-card-content"><h2>${esc(b.name)}</h2><p class="printing-tagline">${esc(b.tagline || "Fast · Quality · Affordable")}</p>
+        <div class="printing-card-meta"><span>⌖ ${esc(b.location || "Location to be confirmed")}</span><span>◷ ${esc(b.hours || "Hours not provided")}</span></div>
+        <p>${esc(b.description || "")}</p><div class="button-row">
+          <button class="button secondary" data-page="business-profile" data-business-slug="${esc(b.slug)}">View profile</button>
+          <button class="button primary" data-service-order="${esc(b.id)}">Order</button>
+        </div>
+      </div>
+    </article>` : `
     <article class="panel service-card"><h2>${esc(b.name)}</h2><p>${esc(b.location || "Location to be confirmed")}</p><p>${esc(b.description || "")}</p>
     <div class="button-row"><button class="button secondary" data-page="business-profile" data-business-slug="${esc(b.slug)}">View profile</button><button class="button primary" data-service-order="${esc(b.id)}">Order</button></div></article>`).join("") || empty("No businesses published", "Campus has not published any providers in this service yet.")}</div>`;
 }
 async function businessProfileView(slug: string) {
   const d = await api<any>(`/services/business/${encodeURIComponent(slug)}`);
   const b=d.business;
-  return `${heading(b.category === "barbershop" ? "BARBERSHOP" : "PRINTING", b.name, b.location)}
-  <section class="panel"><p>${esc(b.description || "")}</p><dl><dt>Location</dt><dd>${esc(b.location || "Not provided")}</dd><dt>Business hours</dt><dd>${esc(b.hours || "Not provided")}</dd><dt>Contact</dt><dd>${esc(b.contact || "Not provided")}</dd></dl>
-  <h3>Services & prices</h3><div class="table-wrap"><table><thead><tr><th>Service</th><th>Price</th></tr></thead><tbody>${b.prices.map((p:any)=>`<tr><td>${esc(p.name)}</td><td>${(p.hundredths/100).toFixed(2)} ETB</td></tr>`).join("")}</tbody></table></div>
-  <button class="button primary" data-service-order="${esc(b.id)}">Order</button></section>`;
+  if (b.category !== "printing") {
+    return `${heading("BARBERSHOP", b.name, b.location)}
+    <section class="panel"><p>${esc(b.description || "")}</p><dl><dt>Location</dt><dd>${esc(b.location || "Not provided")}</dd><dt>Business hours</dt><dd>${esc(b.hours || "Not provided")}</dd><dt>Contact</dt><dd>${esc(b.contact || "Not provided")}</dd></dl>
+    <h3>Services & prices</h3><div class="table-wrap"><table><thead><tr><th>Service</th><th>Price</th></tr></thead><tbody>${b.prices.map((p:any)=>`<tr><td>${esc(p.name)}</td><td>${(p.hundredths/100).toFixed(2)} ETB</td></tr>`).join("")}</tbody></table></div>
+    <button class="button primary" data-service-order="${esc(b.id)}">Order</button></section>`;
+  }
+  return `${heading("PRINTING", "Business profile", "Published Campus provider")}
+    <button class="link-button printing-back" data-page="printing">← Back to Printing</button>
+    <section class="printing-profile">
+      <header class="printing-profile-hero"><span class="printing-business-icon" aria-hidden="true">▧</span>
+        <div><h2>${esc(b.name)}</h2><p>${esc(b.tagline || "Fast · Quality · Affordable")}</p></div>
+        <span class="service-provider-badge">Available for orders</span>
+      </header>
+      <div class="printing-profile-sections">
+        <section class="printing-detail-card"><h3><span aria-hidden="true">●</span> About Business</h3><p>${esc(b.description || "Printing services for Campus students.")}</p></section>
+        <section class="printing-detail-card"><h3><span aria-hidden="true">▦</span> Business Details</h3>
+          <dl><div><dt>⌖ Location</dt><dd>${esc(b.location || "Not provided")}</dd></div><div><dt>◷ Business hours</dt><dd>${esc(b.hours || "Not provided")}</dd></div><div><dt>☎ Contact</dt><dd>${esc(b.contact || "Not provided")}</dd></div></dl>
+        </section>
+        <section class="printing-detail-card"><h3><span aria-hidden="true">▦</span> Services & Prices</h3>
+          ${b.prices.length ? `<ul class="printing-price-list">${b.prices.map((p:any)=>`<li><span>${esc(p.name)}</span><strong>${(p.hundredths/100).toFixed(2)} ETB</strong></li>`).join("")}</ul>` : `<p>Prices have not been added yet.</p>`}
+        </section>
+        <button class="button primary printing-profile-order" data-service-order="${esc(b.id)}">▣ &nbsp; Order from this Business</button>
+      </div>
+    </section>`;
 }
 async function serviceOrderView(businessId: string) {
   const d=await api<any>(`/order-context?businessId=${encodeURIComponent(businessId)}`);
   const hostId="service-order-host";
-  const content=`${heading(d.business.category==="barbershop"?"BARBERSHOP":"PRINTING","Place an order",d.business.name)}
+  const content=`<a class="link-button service-order-back" href="/?page=business-profile&amp;slug=${encodeURIComponent(d.business.slug)}">← Back to Business</a>${heading(d.business.category==="barbershop"?"BARBERSHOP":"PRINTING",d.business.category==="printing"?"Printing Order":"Place an order",d.business.name)}
   <section class="panel" id="${hostId}"></section>`;
   return { content, mount: () => {
     const host=document.querySelector<HTMLElement>(`#${hostId}`);
     if (!host) return;
     mountServiceOrder(host,d.business,d.student,(formData)=>{
       formData.set("businessId",d.business.id);
-      if (!formData.get("idempotencyKey")) formData.set("idempotencyKey",crypto.randomUUID());
       return api<any>("/services/orders",{method:"POST",body:formData,headers:{"X-Idempotency-Key":String(formData.get("idempotencyKey"))}})
         .then((result)=>{
           const order=result.order;
-          host.innerHTML=`<div class="success-box"><h2>Order submitted</h2><p><strong>Order reference:</strong> ${esc(order.order_reference)}</p>${order.collection_id?`<p><strong>Collection ID:</strong> ${esc(order.collection_id)}</p>`:""}${order.delivery_id?`<p><strong>Delivery ID:</strong> ${esc(order.delivery_id)}</p>`:""}<button type="button" class="button primary" id="download-service-receipt">Download receipt</button></div>`;
+          clearServiceOrderIdempotencyKey(d.business.id);
           const pricing=order.pricing_snapshot as any;
           const lines=d.business.category==="barbershop"
-            ? [{label:"Barber service",amount:pricing.servicePrice},{label:"Campus order fee",amount:1000},{label:"Barber advance",amount:2000}]
+            ? [{label:"Campus order fee",amount:pricing.campusFee},{label:"Barber advance",amount:pricing.barberAdvance}]
             : [{label:"Printing cost",amount:pricing.printing},{label:"Campus platform fee",amount:pricing.platform},{label:"Color cover",amount:pricing.cover},{label:"Binding",amount:pricing.binding},{label:"Delivery",amount:pricing.delivery}];
+          const total=pricing.total ?? 3000;
+          const upfront=pricing.upfront ?? total;
+          const remaining=pricing.remaining ?? 0;
+          const collectionId=order.collection_id||order.delivery_id;
+          const details=order.form_details as any;
+          const collectionMethod=d.business.category==="barbershop"
+            ? "Appointment"
+            : details.collection==="delivery"?"Delivery to dorm":"Collect yourself";
+          const upfrontLabel=d.business.category==="printing"?"Initial payment (50%)":"Initial payment";
+          const serviceDescription=d.business.category==="printing"
+            ? `${order.business_snapshot?.service_name||d.business.name} · ${details.pages} pages${details.binding?" · Binding":""}`
+            : `${order.business_snapshot?.service_name||d.business.name} · ${details.appointmentDate} at ${details.appointmentTime}`;
+          host.innerHTML=`<section class="service-order-success">
+            <div class="service-order-success-heading"><span class="service-success-check" aria-hidden="true">✓</span><h2>Order submitted successfully!</h2><p>Your ${d.business.category==="printing"?"printing":"service"} order has been placed.</p></div>
+            ${collectionId?`<div class="service-collection-code"><strong>${order.delivery_id?"Your Delivery ID":"Your Collection ID"}</strong><b>${esc(collectionId)}</b><span>Keep this code and present it when receiving your order.</span></div>`:""}
+            <section class="service-order-receipt"><h3>Order summary</h3><dl>
+              <div><dt>Order reference</dt><dd>${esc(order.order_reference)}</dd></div>
+              <div><dt>Business</dt><dd>${esc(d.business.name)}</dd></div>
+              <div><dt>Service</dt><dd>${esc(serviceDescription)}</dd></div>
+              ${lines.map((line:any)=>`<div><dt>${esc(line.label)}</dt><dd>${(line.amount/100).toFixed(2)} ETB</dd></div>`).join("")}
+              <div class="service-order-total"><dt>Total order cost</dt><dd>${(total/100).toFixed(2)} ETB</dd></div>
+              <div><dt>${upfrontLabel}</dt><dd>${(upfront/100).toFixed(2)} ETB</dd></div>
+              <div><dt>Remaining balance</dt><dd>${(remaining/100).toFixed(2)} ETB</dd></div>
+              <div><dt>${d.business.category==="printing"?"Collection method":"Appointment"}</dt><dd>${collectionMethod}</dd></div>
+              <div><dt>Payment status</dt><dd>${esc(order.payment_status)}</dd></div>
+            </dl></section>
+            <div class="button-row"><button type="button" class="button primary" id="download-service-receipt">Download receipt</button><button type="button" class="button secondary" data-page="home">Go to Home</button></div>
+            <p class="service-receipt-saved" role="status">Your receipt is ready to download or save from this page.</p>
+          </section>`;
+          host.querySelector<HTMLElement>('[data-page="home"]')?.addEventListener("click",()=>setPage("home"));
           host.querySelector("#download-service-receipt")?.addEventListener("click",()=>downloadReceipt({
             reference:order.order_reference,business:d.business.name,student:d.student.fullName,date:new Date(order.created_at).toLocaleString(),
-            lines,total:pricing.total ?? pricing.total ?? 3000,upfront:pricing.upfront ?? pricing.total ?? 3000,
-            remaining:pricing.remaining ?? 0,collectionReference:order.collection_id||order.delivery_id
+            lines,total,upfront,remaining,collectionReference:collectionId,
+            studentPhone:d.student.phone,studentEmail:d.student.email,studentCampus:d.student.campus,
+            paymentStatus:order.payment_status,service:serviceDescription,
+            businessLocation:d.business.location,businessContact:d.business.contact,
+            collectionMethod
           }));
         });
     });
@@ -687,17 +752,20 @@ async function adminView() {
     const d=await api<any>("/admin/services");
     content=`<form id="service-business-form" class="form-grid">
       <h3 class="span-2">Business profile</h3>
+      <input type="hidden" name="businessId"/>
       <label>Business name<input name="name" required/></label><label>Shareable slug<input name="slug" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required/></label>
       <label>Category<select name="category"><option value="barbershop">Barbershop</option><option value="printing">Printing</option></select></label>
       <label>Location<input name="location"/></label><label class="span-2">Description<textarea name="description" maxlength="1000"></textarea></label>
       <label>Business hours<input name="hours"/></label><label>Contact<input name="contact"/></label>
       <label class="span-2"><input type="checkbox" name="published" checked/> Published</label>
       <label class="span-2"><input type="checkbox" name="directoryVisible"/> Directory visible</label>
-      <button class="button primary span-2">Save business profile</button></form>
+      <p class="span-2 muted">Campus administrators manage profiles and prices. Business owners do not get separate accounts or dashboards.</p>
+      <div class="span-2 button-row"><button class="button primary" id="service-business-save">Save business profile</button><button type="button" class="button secondary" id="service-business-cancel" hidden>Cancel edit</button></div></form>
       <p id="service-save-feedback" role="status" aria-live="polite"></p>
-      <h3>Business profiles & prices</h3>${d.businesses.map((b:any)=>`<article class="admin-row"><div><strong>${esc(b.name)}</strong><p>${esc(b.category)} · ${esc(b.location||"No location")} · ${b.published?"Published":"Hidden"} · ${b.directory_visible?"Directory":"Direct link only"}</p>
-      <p><strong>Direct link:</strong> <a href="/?page=business-profile&slug=${encodeURIComponent(b.slug)}" target="_blank">campus.urhidu.com/?page=business-profile&amp;slug=${esc(b.slug)}</a></p>
-      <form class="form-grid service-price-form" data-business-id="${esc(b.id)}"><label>Service name<input name="name" required/></label><label>Price (hundredths)<input name="priceHundredths" type="number" min="0" step="1" required/></label><button class="button secondary">Add price</button></form></div></article>`).join("")}
+      <h3>Business profiles & prices</h3>${d.businesses.map((b:any)=>`<article class="admin-row service-business-row"><div><strong>${esc(b.name)}</strong><p>${esc(b.category)} · ${esc(b.location||"No location")} · ${b.published?"Published":"Hidden"} · ${b.directory_visible?"Directory visible":"Direct link only"}</p>
+      ${b.published?`<p><strong>Direct link:</strong> <a href="/?page=business-profile&slug=${encodeURIComponent(b.slug)}" target="_blank">campus.urhidu.com/?page=business-profile&amp;slug=${esc(b.slug)}</a></p>`:""}
+      <div class="button-row"><button type="button" class="button secondary" data-business-edit="${esc(b.id)}" data-business-name="${esc(b.name)}" data-business-slug="${esc(b.slug)}" data-business-category="${esc(b.category)}" data-business-location="${esc(b.location||"")}" data-business-description="${esc(b.description||"")}" data-business-hours="${esc(b.hours||"")}" data-business-contact="${esc(b.contact||"")}" data-business-published="${b.published}" data-business-directory-visible="${b.directory_visible}">Edit profile</button><button type="button" class="button danger-outline" data-business-remove="${esc(b.id)}">Delete profile</button></div>
+      ${b.published?`<form class="form-grid service-price-form" data-business-id="${esc(b.id)}"><label>Service name<input name="name" required/></label><label>Price (hundredths)<input name="priceHundredths" type="number" min="0" step="1" required/></label><button class="button secondary">Add price</button></form>`:""}</div></article>`).join("") || empty("No business profiles yet","Create a Campus-admin-managed profile to publish a service.")}
       <h3>Submitted orders</h3><div class="table-wrap"><table><thead><tr><th>Reference</th><th>Student</th><th>Business</th><th>Payment</th><th>Collection / delivery</th><th>Action</th></tr></thead><tbody>${d.orders.map((o:any)=>`<tr><td>${esc(o.order_reference)}</td><td>${esc(o.student_snapshot?.fullName||"Student")}</td><td>${esc(o.business_snapshot?.name||"Business")}</td><td>${esc(o.payment_status)}</td><td>${esc(o.collection_id||o.delivery_id||"—")}</td><td><select data-order-payment="${esc(o.id)}"><option value="pending" ${o.payment_status==="pending"?"selected":""}>Pending</option><option value="verified" ${o.payment_status==="verified"?"selected":""}>Verified</option><option value="rejected" ${o.payment_status==="rejected"?"selected":""}>Rejected</option></select></td></tr>`).join("")}</tbody></table></div>
       <h3>Barbershop settlements</h3><form id="settlement-form" class="form-grid"><label>Business<select name="businessId">${d.businesses.filter((b:any)=>b.category==="barbershop").map((b:any)=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("")}</select></label><label>Settlement day<input name="settlementDay" type="date" required/></label><label class="span-2">Transfer reference<input name="transferReference" required/></label><button class="button primary span-2">Record settlement</button></form>${d.settlements.map((s:any)=>`<div class="history-row"><div><strong>${esc(s.name)} · ${esc(s.settlement_day)}</strong><p>${(Number(s.advance_hundredths)/100).toFixed(2)} ETB · ${esc(s.transfer_reference)}</p></div></div>`).join("")}`;
   } else if (panel === "platform-settings") {
@@ -1003,7 +1071,8 @@ function bindPage() {
     businessForm?.addEventListener("submit",wrapAction(async e=>{
       e.preventDefault();
       const fd=new FormData(e.currentTarget as HTMLFormElement);
-      const saved=await api<any>("/admin/services/businesses",{method:"POST",body:JSON.stringify({
+      const businessId=String(fd.get("businessId")??"");
+      const saved=await api<any>(businessId?`/admin/services/businesses/${encodeURIComponent(businessId)}`:"/admin/services/businesses",{method:businessId?"PATCH":"POST",body:JSON.stringify({
         name:fd.get("name"),slug:fd.get("slug"),category:fd.get("category"),location:fd.get("location"),
         description:fd.get("description"),hours:fd.get("hours"),contact:fd.get("contact"),
         published:fd.get("published")==="on",directoryVisible:fd.get("directoryVisible")==="on"
@@ -1018,6 +1087,44 @@ function bindPage() {
       notify(b.published?"Business published successfully.":"Business saved as hidden.","success");
       void render();
     }));
+    root.querySelector("#service-business-cancel")?.addEventListener("click",()=>{
+      businessForm?.reset();
+      if (businessForm) (businessForm.elements.namedItem("businessId") as HTMLInputElement).value="";
+      const saveButton=root.querySelector<HTMLButtonElement>("#service-business-save");
+      if(saveButton) saveButton.textContent="Save business profile";
+      const cancelButton=root.querySelector<HTMLButtonElement>("#service-business-cancel");
+      if(cancelButton) cancelButton.hidden=true;
+    });
+    root.querySelectorAll<HTMLButtonElement>("[data-business-edit]").forEach(button=>{
+      button.addEventListener("click",()=>{
+        if(!businessForm) return;
+        (businessForm.elements.namedItem("businessId") as HTMLInputElement).value=button.dataset.businessEdit||"";
+        (businessForm.elements.namedItem("name") as HTMLInputElement).value=button.dataset.businessName||"";
+        (businessForm.elements.namedItem("slug") as HTMLInputElement).value=button.dataset.businessSlug||"";
+        (businessForm.elements.namedItem("category") as HTMLSelectElement).value=button.dataset.businessCategory||"printing";
+        (businessForm.elements.namedItem("location") as HTMLInputElement).value=button.dataset.businessLocation||"";
+        (businessForm.elements.namedItem("description") as HTMLTextAreaElement).value=button.dataset.businessDescription||"";
+        (businessForm.elements.namedItem("hours") as HTMLInputElement).value=button.dataset.businessHours||"";
+        (businessForm.elements.namedItem("contact") as HTMLInputElement).value=button.dataset.businessContact||"";
+        (businessForm.elements.namedItem("published") as HTMLInputElement).checked=button.dataset.businessPublished==="true";
+        (businessForm.elements.namedItem("directoryVisible") as HTMLInputElement).checked=button.dataset.businessDirectoryVisible==="true";
+        const saveButton=root.querySelector<HTMLButtonElement>("#service-business-save");
+        if(saveButton) saveButton.textContent="Update business profile";
+        const cancelButton=root.querySelector<HTMLButtonElement>("#service-business-cancel");
+        if(cancelButton) cancelButton.hidden=false;
+        (businessForm.elements.namedItem("name") as HTMLInputElement).focus();
+      });
+    });
+    root.querySelectorAll<HTMLButtonElement>("[data-business-remove]").forEach(button=>{
+      button.addEventListener("click",wrapAction(async()=>{
+        if(!(await confirmDialog("Delete business profile","Remove this profile from Campus? If orders or settlements exist, the profile will be hidden while its history is retained.",true))) return;
+        const result=await api<any>(`/admin/services/businesses/${encodeURIComponent(button.dataset.businessRemove!)}`,{method:"DELETE"});
+        notify(result.archived
+          ?"Profile removed from public listings; its order and settlement history was retained."
+          :"Business profile deleted.","success");
+        void render();
+      }));
+    });
     root.querySelectorAll<HTMLFormElement>(".service-price-form").forEach(form=>{
       form.addEventListener("submit",wrapAction(async e=>{
         e.preventDefault();

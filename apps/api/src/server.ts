@@ -25,6 +25,7 @@ import {
   maintenanceRequestAllowed,
   readMaintenanceMode,
 } from "./maintenance.js";
+import { API_CORS_ALLOWED_HEADERS } from "./http.js";
 
 export async function buildApp() {
   validateProductionEnvironment();
@@ -57,7 +58,7 @@ export async function buildApp() {
     origin: process.env.WEB_ORIGIN ?? "http://localhost:5173",
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "X-CSRF-Token"],
+    allowedHeaders: API_CORS_ALLOWED_HEADERS,
   });
   await app.register(helmet, { contentSecurityPolicy: false });
   await app.register(rateLimit, { max: 120, timeWindow: "1 minute" });
