@@ -275,3 +275,100 @@
     flex-wrap: wrap;
   }
 }
+
+/* Business photos use an explicit foreground layer and retain a category fallback. */
+.business-photo-frame {
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+.business-photo-frame .business-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+}
+.business-photo-frame .photo-fallback {
+  position: relative;
+  z-index: 0;
+}
+.business-photo-frame [hidden] {
+  display: none !important;
+}
+.provider-card-art:has(.business-photo-frame) {
+  position: relative;
+  overflow: hidden;
+}
+.provider-card-art .business-photo-frame {
+  position: absolute;
+  inset: 0;
+}
+.provider-card-art .service-provider-badge {
+  position: relative;
+  z-index: 2;
+}
+.provider-profile-hero:has(.business-photo-frame) {
+  position: relative;
+}
+.provider-profile-hero:has(.business-photo-frame)::before {
+  display: none;
+}
+.provider-profile-hero .business-photo-frame {
+  position: relative;
+  flex: 0 0 112px;
+  width: 112px;
+  height: 112px;
+  border-radius: 14px;
+}
+.provider-profile-hero .business-photo-frame .business-photo,
+.provider-card-art .business-photo-frame .business-photo {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.manager-business-art .business-photo-frame {
+  height: 105px;
+}
+.image-preview .business-photo-frame {
+  width: 200px;
+  height: 130px;
+  border-radius: 10px;
+}
+.admin-sidebar a {
+  display: block;
+  text-align: left;
+  text-decoration: none;
+  border-radius: 8px;
+  color: var(--ink);
+  padding: 10px 11px;
+  font-size: 13px;
+}
+.admin-sidebar a:hover {
+  background: var(--primary-soft);
+}
+.admin-sidebar a[aria-current="page"] {
+  background: var(--primary-soft);
+  color: var(--brand-navy);
+  font-weight: 700;
+}
+.admin-sidebar a:focus-visible {
+  outline: 2px solid var(--brand-deep);
+  outline-offset: 2px;
+}
+@media (max-width: 900px) {
+  .admin-sidebar {
+    position: sticky;
+    top: 65px;
+    z-index: 5;
+    gap: 4px;
+  }
+  .admin-sidebar a {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}

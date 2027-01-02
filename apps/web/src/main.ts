@@ -26,6 +26,8 @@ import {
 } from "./feed-ui";
 import "./style.css";
 import "./features/services/management.css";
+import { bindBusinessPhotos } from "./features/services/business-photos";
+import { adminPanelFromLocation, adminSectionUrl } from "./admin-navigation";
 import { landingPage, mountLanding } from "./features/landing/LandingPage";
 import { maintenancePage } from "./features/maintenance/MaintenancePage";
 import { initializeTheme, syncThemeControls } from "./theme";
@@ -128,6 +130,7 @@ function nav() {
 function shell(content: string) {
   root.innerHTML = `${import.meta.env.DEV ? '<div class="dev-banner">Local demo environment — seed records are synthetic and not official HU data.</div>' : ""}<header class="topbar"><a class="brand" href="/?page=home" data-page="home">${brandLockup()}</a><div class="top-actions">${actor ? `${actor.role ? `<button class="text-button" data-page="admin">Admin</button>` : ""}<span class="user-chip">@${esc(actor.username)}</span><button class="text-button" id="signout">Sign out</button>` : `<a href="#signin" data-page="signin">Sign in</a>`}</div></header>
   ${actor && actor.verificationStatus !== "verified" && page !== "account" && !actor.role ? `<div class="verification-banner" role="status"><span>${actor.verificationStatus === "pending" ? "Your student verification is awaiting review." : actor.verificationStatus === "info_requested" ? "The verification team requested more information." : actor.verificationStatus === "identity_conflict" ? "Your verification needs an identity review." : "Complete student verification to unlock Campus services."}</span><button class="button secondary" data-page="account" data-section="verification">${actor.verificationStatus === "info_requested" ? "Review request" : actor.verificationStatus === "unverified" ? "Complete verification" : "Check status"}</button></div>` : ""}<main id="main" class="main-content">${content}</main>${actor ? nav() : ""}`;
+  bindBusinessPhotos(root);
   const installSlot = installationSlot(page, Boolean(actor));
   if (installSlot) {
     const main = root.querySelector("#main")!;
@@ -410,22 +413,10 @@ async function serviceOrderView(businessId: string) {
         .then((result)=>{
           const order=result.order;
           clearServiceOrderIdempotencyKey(d.business.id);
-          const pricing=order.pricing_snapshot as any;
-          const lines=d.business.category==="barbershop"
-            ? [{label:"Campus order fee",amount:pricing.campusFee},{label:"Barber advance",amount:pricing.barberAdvance}]
-            : [{label:"Printing cost",amount:pricing.printing},{label:"Campus platform fee",amount:pricing.platform},{label:"Color cover",amount:pricing.cover},{label:"Binding",amount:pricing.binding},{label:"Delivery",amount:pricing.delivery}];
-          const total=pricing.total ?? 3000;
-          const upfront=pricing.upfront ?? total;
-          const remaining=pricing.remaining ?? 0;
-          const collectionId=order.collection_id||order.delivery_id;
-          const details=order.form_details as any;
-          const collectionMethod=d.business.category==="barbershop"
-            ? "Appointment"
-            : details.collection==="delivery"?"Delivery to dorm":"Collect yourself";
+          const receipt=orderReceipt(order);
+          const {lines,total,upfront,remaining,collectionReference:collectionId,collectionMethod}=receipt;
           const upfrontLabel=d.business.category==="printing"?"Initial payment (50%)":"Initial payment";
-          const serviceDescription=d.business.category==="printing"
-            ? `${order.business_snapshot?.service_name||d.business.name} · ${details.pages} pages${details.binding?" · Binding":""}`
-            : `${order.business_snapshot?.service_name||d.business.name} · ${details.appointmentDate} at ${details.appointmentTime}`;
+          const serviceDescription=receipt.service || d.business.name;
           host.innerHTML=`<section class="service-order-success">
             <div class="service-order-success-heading"><span class="service-success-check" aria-hidden="true">✓</span><h2>Order submitted successfully!</h2><p>Your ${d.business.category==="printing"?"printing":"service"} order has been placed.</p></div>
             ${collectionId?`<div class="service-collection-code"><strong>${order.delivery_id?"Your Delivery ID":"Your Collection ID"}</strong><b>${esc(collectionId)}</b><span>Keep this code and present it when receiving your order.</span></div>`:""}
@@ -444,14 +435,7 @@ async function serviceOrderView(businessId: string) {
             <p class="service-receipt-saved" role="status">Your receipt is ready to download or save from this page.</p>
           </section>`;
           host.querySelector<HTMLElement>('[data-page="home"]')?.addEventListener("click",()=>setPage("home"));
-          host.querySelector("#download-service-receipt")?.addEventListener("click",()=>downloadReceipt({...orderReceipt(order),
-            reference:order.order_reference,business:d.business.name,student:d.student.fullName,date:new Date(order.created_at).toLocaleString(),
-            lines,total,upfront,remaining,collectionReference:collectionId,
-            studentPhone:d.student.phone,studentEmail:d.student.email,studentCampus:d.student.campus,
-            paymentStatus:order.payment_status,service:serviceDescription,
-            businessLocation:d.business.location,businessContact:d.business.contact,
-            collectionMethod
-          }));
+          host.querySelector("#download-service-receipt")?.addEventListener("click",()=>void downloadReceipt(receipt).catch(error=>notifyError(error)));
         });
     });
   }};
@@ -622,7 +606,7 @@ async function deleteAccountView() {
  <form id="delete-account-form" class="panel form-stack narrow"><div class="callout warning"><strong>Before you continue</strong><p>Eligible student identity reuse is blocked for 30 days after deletion. Active identity-protection holds may continue to block reuse.</p></div><label>Current password<input type="password" name="password" required /></label><label>Type DELETE to confirm<input name="confirm" autocomplete="off" required /></label><button class="button danger">Permanently delete account</button><button class="button secondary" type="button" data-page="account">Cancel</button></form>`;
 }
 async function adminView() {
-  const requestedPanel = location.hash.replace("#", "") || "overview";
+  const requestedPanel = adminPanelFromLocation();
   const panel =
     requestedPanel === "feedback" && !feedbackIntegrationReady
       ? "overview"
@@ -805,7 +789,7 @@ async function adminView() {
   }
   return `${heading("ADMINISTRATION", "Campus dashboard", "Sensitive actions are permission-checked and recorded.")}
     <div class="button-row"><button class="button secondary" data-page="landing-preview">Preview public landing</button><button class="button secondary" data-page="auth-preview-login">Preview public login</button><button class="button secondary" data-page="auth-preview-register">Preview registration</button></div>
-    <div class="admin-layout"><aside class="admin-sidebar" aria-label="Administrator navigation">${menu.map(([id, label]) => `<button data-admin-panel="${id}" class="${panel === id ? "selected" : ""}">${esc(label)}</button>`).join("")}</aside><section class="panel admin-main"><h2>${esc(menu.find(([id]) => id === panel)?.[1] ?? "Overview")}</h2>${content}</section></div>`;
+    <div class="admin-layout"><nav class="admin-sidebar" aria-label="Administrator navigation">${menu.map(([id, label]) => `<a href="${esc(adminSectionUrl(id))}" data-admin-panel="${id}" ${panel === id ? 'aria-current="page" class="selected"' : ""}>${esc(label)}</a>`).join("")}</nav><section class="panel admin-main"><h2>${esc(menu.find(([id]) => id === panel)?.[1] ?? "Overview")}</h2>${content}</section></div>`;
 }
 async function mfaView(setup: boolean) {
   return setup
@@ -1056,7 +1040,7 @@ async function upload(file: File, context: string) {
 function bindPage() {
   bindLandingReport(root);
   bindFeedbackInbox(root, () => void render());
-  if (page==="admin" && location.hash==="#service-management") bindManagement(serviceManagementData,()=>void render());
+  if (page==="admin" && adminPanelFromLocation()==="service-management") bindManagement(serviceManagementData,()=>void render());
   if (page==="my-activity") bindStudentOrders(studentServiceOrders);
   const restrictionsPanel =
     page === "account"
@@ -1370,12 +1354,18 @@ function bindPage() {
     }),
   );
   root.querySelectorAll<HTMLElement>('[data-page="admin"]');
-  root.querySelectorAll<HTMLElement>("[data-admin-panel]").forEach((x) =>
-    x.addEventListener("click", () => {
-      location.hash = x.dataset.adminPanel ?? "";
+  root.querySelectorAll<HTMLAnchorElement>("[data-admin-panel]").forEach((x) =>
+    x.addEventListener("click", (event) => {
+      if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if(adminPanelFromLocation() !== x.dataset.adminPanel) history.pushState(null,"",x.href);
       void render();
     }),
   );
+  const selectedAdminLink=root.querySelector<HTMLElement>(".admin-sidebar [aria-current=page]");
+  const adminSidebar=root.querySelector<HTMLElement>(".admin-sidebar");
+  if(selectedAdminLink && adminSidebar && adminSidebar.scrollWidth>adminSidebar.clientWidth)
+    adminSidebar.scrollLeft=selectedAdminLink.offsetLeft-adminSidebar.offsetLeft;
   root
     .querySelectorAll<HTMLFormElement>(
       "#create-university,#create-campus,#create-unit,#create-category",

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 const business = {
@@ -10,6 +11,7 @@ const business = {
   contact: "0911",
   published: true,
   directory_visible: true,
+  image_media_id: "image-1",
   booking_slots: ["09:00", "09:30"],
   prices: [{ id: "price", name: "Haircut", hundredths: 10000 }],
 };
@@ -33,6 +35,15 @@ async function mockApi(page: any, admin = false) {
   await page.route("http://localhost:3000/api/v1/**", async (route: any) => {
     const path = new URL(route.request().url()).pathname.replace("/api/v1", "");
     let body: any = {};
+    if (path.startsWith("/services/business-image/"))
+      return route.fulfill({
+        contentType: "image/png",
+        headers: {
+          "access-control-allow-origin": "http://127.0.0.1:5173",
+          "access-control-allow-credentials": "true",
+        },
+        body: await readFile("apps/web/public/campus-mark.png"),
+      });
     if (path === "/maintenance/status")
       body = { maintenanceMode: false, administratorAccess: false };
     else if (path === "/auth/csrf") body = { csrfToken: "test" };
@@ -48,6 +59,10 @@ async function mockApi(page: any, admin = false) {
             : {}),
         },
       };
+    else if (path === "/admin/platform-settings") body = { settings: [] };
+    else if (path === "/admin/overview") body = { metrics: {} };
+    else if (path === "/services/barbershop") body = { businesses: [business] };
+    else if (path === "/services/business/campus-barber") body = { business };
     else if (path === "/admin/services")
       body = { businesses: [business], orders: [order], settlements: [] };
     else if (path === "/services/order-context")
@@ -91,4 +106,61 @@ test("admin can open appointment details and update payment", async ({
   await dialog.getByLabel("Payment status").selectOption("verified");
   await dialog.getByRole("button", { name: "Save status" }).click();
   await expect(dialog).toHaveCount(0);
+});
+
+test("admin navigation retains the selected section on refresh and back", async ({
+  page,
+}) => {
+  await mockApi(page, true);
+  await page.goto("/?page=admin#service-management");
+  const nav = page.getByRole("navigation", {
+    name: "Administrator navigation",
+  });
+  await nav.getByRole("link", { name: "Platform Settings" }).click();
+  await expect(page).toHaveURL(/section=platform-settings/);
+  await expect(
+    nav.getByRole("link", { name: "Platform Settings" }),
+  ).toHaveAttribute("aria-current", "page");
+  await page.reload();
+  await expect(
+    nav.getByRole("link", { name: "Platform Settings" }),
+  ).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(
+    nav.getByRole("link", { name: "Service Management" }),
+  ).toHaveAttribute("aria-current", "page");
+  await page.getByRole("button", { name: "Businesses", exact: true }).click();
+  await expect(
+    nav.getByRole("link", { name: "Service Management" }),
+  ).toHaveAttribute("aria-current", "page");
+});
+
+test("business photos load in directory and profile", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/?page=barbershop");
+  await expect(
+    page.locator(".provider-card-art .business-photo"),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      page
+        .locator(".provider-card-art .business-photo")
+        .evaluate((img: HTMLImageElement) => img.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await page.getByRole("button", { name: "View profile" }).click();
+  await expect(
+    page.locator(".provider-profile-hero .business-photo"),
+  ).toBeVisible();
+});
+
+test("admin can download a PDF receipt", async ({ page }) => {
+  await mockApi(page, true);
+  await page.goto("/?page=admin&section=service-management");
+  await page.getByRole("button", { name: "Appointments", exact: true }).click();
+  await page.getByRole("button", { name: "View details" }).click();
+  const event = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PDF receipt" }).click();
+  const download = await event;
+  expect(download.suggestedFilename()).toMatch(/\.pdf$/);
 });
