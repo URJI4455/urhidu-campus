@@ -85,9 +85,10 @@
 .maintenance-link:hover {
   text-decoration: none;
 }
-.maintenance-link svg {
+.maintenance-link i {
   width: 20px;
   height: 20px;
+  font-size: 20px;
 }
 .maintenance-card .maintenance-signature {
   margin: 22px 0 0;

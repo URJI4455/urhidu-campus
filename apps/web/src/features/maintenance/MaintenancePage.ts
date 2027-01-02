@@ -25,7 +25,7 @@ export function maintenancePage(): string {
           <h2>We'll be back soon!</h2>
           <p>Thank you for being part of Campus. We're building something better for our community.</p>
           <a class="button primary maintenance-link" href="https://t.me/campus_urh" target="_blank" rel="noopener noreferrer">
-            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 11.5 21 4l-4 16-6-5-3 3v-6l9-6-12 6z"/></svg>
+            <i class="bi bi-telegram" aria-hidden="true"></i>
             Follow updates on Telegram
           </a>
           <p class="maintenance-signature">THE CAMPUS TEAM</p>
