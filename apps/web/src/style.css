@@ -1899,3 +1899,11 @@ button,input,textarea,select { font-family:inherit; }
 .feedback-trigger .feedback-icon { font-size: 15px; }
 .service-order-icon i { font-size: 23px; line-height: 1; }
 .provider-business-icon i { font-size: inherit; line-height: 1; }
+
+.account-nav-session { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.account-nav-row.account-signout { width: 100%; color: #b42318; background: transparent; text-align: left; font: inherit; cursor: pointer; }
+.account-nav-row.account-signout:hover { background: #fff2f0; }
+.account-signout .account-nav-icon { color: #b42318; }
+[data-theme="dark"] .account-nav-row.account-signout { color: #ff8c82; }
+[data-theme="dark"] .account-nav-row.account-signout:hover { background: #3a2027; }
+[data-theme="dark"] .account-signout .account-nav-icon { color: #ff8c82; }

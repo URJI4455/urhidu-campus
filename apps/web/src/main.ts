@@ -1096,6 +1096,7 @@ function bindPage() {
             verified: actor.verificationStatus === "verified",
           }
         : undefined,
+      () => void logout(),
     );
   if (page === "help")
     root.querySelectorAll<HTMLElement>("[data-help-category]").forEach((el) =>

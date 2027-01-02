@@ -125,7 +125,10 @@ export function accountNavigation(): string {
           )
           .join("")}</div></section>`,
     )
-    .join("")}</nav>`;
+    .join("")}<section class="account-nav-group account-nav-session"><div class="account-nav-list"><button class="account-nav-row account-signout" type="button" data-account-signout>
+        <span class="account-nav-icon" aria-hidden="true"><i class="bi bi-box-arrow-right"></i></span>
+        <span class="account-nav-label"><strong>Sign out</strong></span>
+        <span aria-hidden="true" class="account-nav-arrow">›</span></button></div></section></nav>`;
 }
 
 export function organizeAccountNavigation(
@@ -134,6 +137,7 @@ export function organizeAccountNavigation(
   navigateSection: (id: string) => void,
   navigatePage: (id: string) => void,
   identity?: { username: string; verified: boolean },
+  signOut?: () => void,
 ) {
   const grid = root.querySelector<HTMLElement>(".account-grid");
   const profile = grid?.querySelector<HTMLElement>(
@@ -251,6 +255,9 @@ export function organizeAccountNavigation(
           navigatePage(el.dataset.accountDestination!);
         }),
       );
+    container
+      .querySelector<HTMLElement>("[data-account-signout]")
+      ?.addEventListener("click", () => signOut?.());
   }
   grid.replaceWith(container);
   syncThemeControls();
