@@ -1,12 +1,7 @@
-import {
-  api,
-  businessImageUrl,
-  fetchImage,
-  adminServiceFileUrl,
-  adminBusinessImageUrl,
-} from "../../api";
+import { api, fetchImage, adminServiceFileUrl } from "../../api";
 import { escapeHtml as esc } from "../../ui-utils";
 import { downloadReceipt, orderReceipt, receiptSummary } from "./receipt";
+import { businessPhotoMarkup, bindBusinessPhotos } from "./business-photos";
 
 const money = (n: number) => (Number(n || 0) / 100).toFixed(2) + " ETB";
 const label = (s: string) =>
@@ -29,9 +24,7 @@ const button = (text: string, attr: string, value = "", cls = "secondary") =>
   `<button type="button" class="button ${cls}" ${attr}="${esc(value)}">${esc(text)}</button>`;
 
 export function businessArt(b: any, fallback: string) {
-  return b.image_media_id
-    ? `<img class="business-photo" src="${esc(businessImageUrl(b.id))}?v=${encodeURIComponent(b.image_media_id)}" alt="" loading="lazy" />`
-    : `<span class="provider-business-icon" aria-hidden="true">${fallback}</span>`;
+  return businessPhotoMarkup(b, fallback);
 }
 export function managementView(data: any) {
   const orders = data.orders ?? [],
@@ -246,7 +239,7 @@ async function openBusiness(b: any, refresh: () => void) {
     <label>Opening hours<input name="hours" value="${esc(b?.hours)}"></label>
     <label>Contact<input name="contact" value="${esc(b?.contact)}"></label>
     <label class="span-2">Business image (JPEG, PNG or WebP, up to 5 MB)<input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>
-    <div class="image-preview span-2">${b?.image_media_id ? `<img src="${esc(businessImageUrl(b.id))}?v=${esc(b.image_media_id)}" alt="Current business image">` : "<small>No image selected.</small>"}</div>
+    <div class="image-preview span-2">${b?.image_media_id ? `${businessPhotoMarkup(b, b.category === "printing" ? "▧" : "✂", true)}` : "<small>No image selected.</small>"}</div>
     ${b?.image_media_id ? button("Remove image", "data-remove-image") : ""}
     <label><input type="checkbox" name="published" ${!b || b.published ? "checked" : ""}> Published</label>
     <label><input type="checkbox" name="directoryVisible" ${b?.directory_visible ? "checked" : ""}> Show in directory</label>
@@ -256,18 +249,7 @@ async function openBusiness(b: any, refresh: () => void) {
   let id = b?.id as string | undefined,
     previewUrl = "",
     removeImage = false;
-  if (b?.image_media_id && !b.published) {
-    try {
-      const response = await fetch(adminBusinessImageUrl(b.id), {
-        credentials: "include",
-      });
-      if (response.ok && el.isConnected) {
-        previewUrl = URL.createObjectURL(await response.blob());
-        const img = el.querySelector<HTMLImageElement>(".image-preview img");
-        if (img) img.src = previewUrl;
-      }
-    } catch {}
-  }
+  bindBusinessPhotos(el);
   form.querySelector("[name=image]")!.addEventListener("change", () => {
     const file = (form.elements.namedItem("image") as HTMLInputElement)
       .files?.[0];

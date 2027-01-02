@@ -1,9 +1,12 @@
-import { businessImageUrl } from "../../api";
+import { drawReceipt } from "./receipt-layout";
 import { escapeHtml } from "../../ui-utils";
 
 export type ReceiptLine = { label: string; amount: number };
 export type ServiceReceipt = {
   reference: string;
+  serviceType?: string;
+  paymentMethod?: string;
+  transactionId?: string;
   business: string;
   student: string;
   date: string;
@@ -55,28 +58,46 @@ export function orderReceipt(o: any): ServiceReceipt {
     d = o.form_details ?? {},
     p = o.pricing_snapshot ?? {};
   const barber = d.category === "barbershop";
-  const lines: ReceiptLine[] = barber
-    ? [
-        { label: "Campus order fee", amount: p.campusFee ?? 0 },
-        { label: "Barber advance", amount: p.barberAdvance ?? 0 },
-      ]
-    : [
-        { label: "Printing", amount: p.printing ?? 0 },
-        { label: "Platform fee", amount: p.platform ?? 0 },
-        { label: "Color cover", amount: p.cover ?? 0 },
-        { label: "Binding", amount: p.binding ?? 0 },
-        { label: "Delivery", amount: p.delivery ?? 0 },
-      ];
-  const total = p.total ?? 3000;
+  const lines: ReceiptLine[] =
+    barber && typeof p.servicePrice === "number"
+      ? [
+          {
+            label: p.serviceName || "Barbershop service",
+            amount: p.servicePrice,
+          },
+          { label: "Campus platform fee", amount: p.campusFee ?? 1000 },
+        ]
+      : barber
+        ? [
+            { label: "Campus order fee", amount: p.campusFee ?? 0 },
+            { label: "Barber advance", amount: p.barberAdvance ?? 0 },
+          ]
+        : [
+            { label: "Printing", amount: p.printing ?? 0 },
+            { label: "Platform fee", amount: p.platform ?? 0 },
+            { label: "Color cover", amount: p.cover ?? 0 },
+            { label: "Binding", amount: p.binding ?? 0 },
+            { label: "Delivery", amount: p.delivery ?? 0 },
+          ];
+  const total =
+    barber && typeof p.servicePrice === "number"
+      ? p.servicePrice + (p.campusFee ?? 1000)
+      : (p.total ?? 3000);
+  const upfront = barber
+    ? (p.campusFee ?? 1000) + (p.barberAdvance ?? 2000)
+    : (p.upfront ?? total);
   return {
     reference: o.order_reference,
+    serviceType: barber ? "Barbershop" : "Printing",
+    paymentMethod: o.payment_method,
+    transactionId: o.payment_reference,
     business: b.name ?? "Business",
     student: s.fullName ?? "Student",
     date: new Date(o.created_at).toLocaleString(),
     lines,
     total,
-    upfront: p.upfront ?? total,
-    remaining: p.remaining ?? 0,
+    upfront,
+    remaining: barber ? Math.max(0, total - upfront) : (p.remaining ?? 0),
     imageBusinessId: b.image_media_id ? b.id : undefined,
     businessLocation: b.location,
     businessContact: b.contact,
@@ -107,43 +128,15 @@ export async function receiptPdf(r: ServiceReceipt): Promise<Blob> {
   canvas.width = 1240;
   canvas.height = 1754;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#12376a";
-  ctx.fillRect(0, 0, canvas.width, 170);
-  ctx.fillStyle = "#fff";
-  ctx.font = "bold 44px sans-serif";
-  ctx.fillText("URHIDU Campus", 72, 72);
-  ctx.font = "28px sans-serif";
-  ctx.fillText("Service receipt", 72, 125);
-  ctx.fillStyle = "#18283b";
-  ctx.font = "27px sans-serif";
-  if (r.imageBusinessId) {
-    try {
-      const response = await fetch(businessImageUrl(r.imageBusinessId));
-      if (response.ok) {
-        const image = await createImageBitmap(await response.blob());
-        ctx.drawImage(image, 1020, 25, 120, 120);
-        image.close();
-      }
-    } catch {
-      /* Receipt remains available if the image cannot be loaded. */
-    }
+  let logo: ImageBitmap | undefined;
+  try {
+    const response = await fetch("/campus-mark.png");
+    if (response.ok) logo = await createImageBitmap(await response.blob());
+  } catch {
+    /* The Campus wordmark remains available. */
   }
-  let y = 235;
-  for (const line of receiptText(r).split("\n").slice(1)) {
-    let row = "";
-    for (const word of line.split(" ")) {
-      const next = row ? row + " " + word : word;
-      if (row && ctx.measureText(next).width > 1080) {
-        ctx.fillText(row, 72, y);
-        y += 41;
-        row = word;
-      } else row = next;
-    }
-    ctx.fillText(row, 72, y);
-    y += 52;
-  }
+  drawReceipt(ctx, r, logo);
+  logo?.close();
   const jpeg = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(
       (b) => (b ? resolve(b) : reject(new Error("Could not create receipt."))),
