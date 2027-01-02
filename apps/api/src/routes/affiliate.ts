@@ -180,7 +180,7 @@ export function registerAffiliateRoutes(app: FastifyInstance) {
        minimum_withdrawal_hundredths=$3,payout_methods=$4,updated_by=$5,updated_at=now()
        WHERE id=true RETURNING *`,
       [b.active,commission,minimum,methods,req.actor!.id])).rows[0];
-    await audit(req.actor!.id,"affiliate.settings.updated","affiliate_program","settings","affiliate");
+    await audit(req.actor!.id,"affiliate.settings.updated","affiliate_program",undefined,"affiliate");
     return {settings};
   });
 
